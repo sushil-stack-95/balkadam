@@ -54,15 +54,23 @@ jobs:
         with:
           channel: stable
 
-      - name: Build BalKadam Release APK
+      - name: Build BalKadam Release APK & AAB
         working-directory: app
         run: |
           flutter pub get
           flutter build apk --release --dart-define=API_BASE_URL=https://balkadam.vibears.in
+          flutter build appbundle --release --dart-define=API_BASE_URL=https://balkadam.vibears.in
 
       - name: Upload BalKadam Release APK
         uses: actions/upload-artifact@v4
         with:
           name: balkadam-release-apk
           path: app/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
+
+      - name: Upload BalKadam Release AAB (Play Store)
+        uses: actions/upload-artifact@v4
+        with:
+          name: balkadam-release-aab
+          path: app/build/app/outputs/bundle/release/app-release.aab
           retention-days: 30
