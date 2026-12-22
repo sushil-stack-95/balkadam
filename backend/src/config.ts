@@ -1,4 +1,7 @@
-﻿import 'dotenv/config';
+﻿import dotenv from 'dotenv';
+if (process.env.NODE_ENV !== 'test') {
+  dotenv.config();
+}
 
 export const APP_CONFIG = {
   port: Number(process.env.PORT ?? 3000),

@@ -1,8 +1,9 @@
-﻿import { Injectable } from '@nestjs/common';
+﻿import { Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import fs from 'node:fs';
 import path from 'node:path';
 import { APP_CONFIG } from './config';
 import { hashPassword, sha256Hex, normalizeGiftCode } from './crypto.util';
+import { createMysqlFromEnv, type MysqlRepository } from './mysql-store';
 import type {
   AuditLogRecord,
   ChildProfileRecord,
@@ -21,7 +22,7 @@ import type {
  * Loads default manifests & habits directly from ../content so single-source-of-truth stays synced.
  */
 @Injectable()
-export class StoreService {
+export class StoreService implements OnModuleInit, OnModuleDestroy {
   readonly users = new Map<string, UserRecord>();
   readonly childProfiles = new Map<string, ChildProfileRecord>();
   readonly orders = new Map<string, OrderRecord>();
@@ -30,9 +31,10 @@ export class StoreService {
   readonly giftCodes = new Map<string, GiftCodeRecord>();
   readonly auditLogs: AuditLogRecord[] = [];
   readonly processedWebhookIds = new Set<string>();
-  readonly pricingPlans: PricingPlanRecord[];
+  pricingPlans: PricingPlanRecord[];
   readonly packManifests: PackManifestRecord[];
   readonly defaultHabits: DefaultHabitRecord[];
+  private mysql: MysqlRepository | null = null;
 
   constructor() {
     this.pricingPlans = this.seedPricingPlans();
@@ -40,6 +42,84 @@ export class StoreService {
     this.defaultHabits = this.loadDefaultHabits();
     this.seedDemoGiftCode();
     this.seedDefaultAdmin();
+  }
+
+  async onModuleInit(): Promise<void> {
+    const repo = createMysqlFromEnv();
+    if (!repo) {
+      console.log('StoreService: DB_HOST not set -> running in in-memory mode.');
+      return;
+    }
+    try {
+      await repo.ping();
+      this.mysql = repo;
+      const [dbPlans, dbUsers, dbProfiles, dbOrders, dbEnts, dbGifts] = await Promise.all([
+        repo.loadActivePlans(),
+        repo.loadAllUsers(),
+        repo.loadAllChildProfiles(),
+        repo.loadAllOrders(),
+        repo.loadAllEntitlements(),
+        repo.loadAllGiftCodes(),
+      ]);
+      if (dbPlans.length > 0) this.pricingPlans = dbPlans;
+      for (const u of dbUsers) this.users.set(u.id, u);
+      for (const p of dbProfiles) this.childProfiles.set(p.id, p);
+      for (const o of dbOrders) this.orders.set(o.id, o);
+      for (const e of dbEnts) this.entitlements.set(e.id, e);
+      for (const g of dbGifts) this.giftCodes.set(g.codeHash, g);
+
+      // Ensure seeded super_admin exists in MySQL on first boot
+      const admin = this.users.get('admin-seed-001');
+      if (admin && !dbUsers.some((u) => u.email === admin.email)) {
+        await repo.upsertUser(admin);
+      }
+      console.log(`StoreService: Connected to MySQL (${dbUsers.length} users, ${dbOrders.length} orders loaded).`);
+    } catch (err) {
+      console.error('StoreService: MySQL init failed, staying in-memory:', err);
+      this.mysql = null;
+    }
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    if (this.mysql) await this.mysql.close();
+  }
+
+  persistUser(user: UserRecord): void {
+    this.users.set(user.id, user);
+    this.mysql?.upsertUser(user).catch((e) => console.error('MySQL upsertUser:', e));
+  }
+
+  persistChildProfile(profile: ChildProfileRecord): void {
+    this.childProfiles.set(profile.id, profile);
+    this.mysql?.insertChildProfile(profile).catch((e) => console.error('MySQL insertChildProfile:', e));
+  }
+
+  persistOrder(order: OrderRecord): void {
+    this.orders.set(order.id, order);
+    this.mysql?.insertOrder(order).catch((e) => console.error('MySQL insertOrder:', e));
+  }
+
+  persistPayment(payment: PaymentRecord): void {
+    this.payments.set(payment.razorpayPaymentId, payment);
+    this.mysql?.insertPayment(payment).catch((e) => console.error('MySQL insertPayment:', e));
+  }
+
+  persistEntitlement(ent: EntitlementRecord): void {
+    this.entitlements.set(ent.id, ent);
+    this.mysql?.insertEntitlement(ent).catch((e) => console.error('MySQL insertEntitlement:', e));
+  }
+
+  persistGiftCode(gift: GiftCodeRecord): void {
+    this.giftCodes.set(gift.codeHash, gift);
+    this.mysql?.upsertGiftCode(gift).catch((e) => console.error('MySQL upsertGiftCode:', e));
+  }
+
+  persistPlanUpdate(plan: PricingPlanRecord): void {
+    this.mysql?.updatePlan(plan).catch((e) => console.error('MySQL updatePlan:', e));
+  }
+
+  persistSoftDeleteUser(userId: string): void {
+    this.mysql?.softDeleteUser(userId).catch((e) => console.error('MySQL softDeleteUser:', e));
   }
 
   private seedPricingPlans(): PricingPlanRecord[] {

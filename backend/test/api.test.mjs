@@ -1,4 +1,5 @@
-﻿import assert from 'node:assert/strict';
+﻿process.env.NODE_ENV = 'test';
+import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { test } from 'node:test';
 import { createRequire } from 'node:module';

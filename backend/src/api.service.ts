@@ -110,7 +110,7 @@ export class ApiService {
       status: 'active',
       createdAt: now.toISOString(),
     };
-    this.store.users.set(user.id, user);
+    this.store.persistUser(user);
 
     const access = this.computeActiveAccess(user);
     return {
@@ -221,7 +221,7 @@ export class ApiService {
       isActive: true,
       createdAt: new Date().toISOString(),
     };
-    this.store.childProfiles.set(profile.id, profile);
+    this.store.persistChildProfile(profile);
     return profile;
   }
 
@@ -313,7 +313,7 @@ export class ApiService {
       createdAt: now,
       updatedAt: now,
     };
-    this.store.orders.set(order.id, order);
+    this.store.persistOrder(order);
 
     return {
       order,
@@ -450,6 +450,7 @@ export class ApiService {
     gift.status = 'redeemed';
     gift.redeemedByUserId = user.id;
     gift.redeemedAt = now.toISOString();
+    this.store.persistGiftCode(gift);
 
     const entitlement = this.grantEntitlement(user.id, plan, null);
     const access = this.computeActiveAccess(user);
@@ -574,6 +575,7 @@ export class ApiService {
     if (!target) throw new NotFoundException('User not found.');
     const oldRole = target.role;
     target.role = newRole;
+    this.store.persistUser(target);
     this.writeAudit(actor, 'update_user_role', 'user', targetUserId, { oldRole, newRole });
     return { user: this.sanitizeUser(target) };
   }
@@ -615,6 +617,7 @@ export class ApiService {
     if (typeof patch.isActive === 'boolean') {
       plan.isActive = patch.isActive;
     }
+    this.store.persistPlanUpdate(plan);
     this.writeAudit(actor, 'update_pricing_plan', 'plan', planCode, {
       amountPaise: plan.amountPaise,
       isActive: plan.isActive,
@@ -658,7 +661,7 @@ export class ApiService {
       expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
       createdAt: new Date().toISOString(),
     };
-    this.store.giftCodes.set(codeHash, record);
+    this.store.persistGiftCode(record);
     this.writeAudit(actor, 'generate_gift_code', 'gift', record.id, { planCode: plan.code });
     return {
       code: rawCode, // Shown ONCE to admin — DB stores only SHA-256 hash!
@@ -680,6 +683,8 @@ export class ApiService {
     user.phone = null;
     user.email = null;
     user.displayName = null;
+    this.store.persistUser(user);
+    this.store.persistSoftDeleteUser(user.id);
     for (const [id, profile] of this.store.childProfiles.entries()) {
       if (profile.userId === user.id) this.store.childProfiles.delete(id);
     }
@@ -718,7 +723,8 @@ export class ApiService {
     order.invoiceNumber = `BS-${new Date().getUTCFullYear()}-${order.id.slice(0, 6).toUpperCase()}`;
     order.updatedAt = now;
 
-    this.store.payments.set(input.razorpayPaymentId, {
+    this.store.persistOrder(order);
+    this.store.persistPayment({
       id: crypto.randomUUID(),
       orderId: order.id,
       razorpayPaymentId: input.razorpayPaymentId,
@@ -772,7 +778,7 @@ export class ApiService {
       status: 'active',
       createdAt: now.toISOString(),
     };
-    this.store.entitlements.set(entitlement.id, entitlement);
+    this.store.persistEntitlement(entitlement);
     return entitlement;
   }
 

@@ -220,6 +220,157 @@ export class MysqlRepository {
     }));
   }
 
+  async loadAllUsers(): Promise<UserRecord[]> {
+    const [rows] = await this.pool.query<RowDataPacket[]>('SELECT * FROM users');
+    return rows.map((r) => ({
+      id: r.id,
+      phone: r.phone,
+      email: r.email,
+      displayName: r.display_name,
+      passwordHash: r.password_hash ?? null,
+      role: r.role ?? 'parent',
+      authProvider: r.auth_provider,
+      dpdpConsentAccepted: Boolean(r.dpdp_consent_accepted),
+      dpdpConsentVersion: r.dpdp_consent_version,
+      dpdpConsentAt: new Date(r.dpdp_consent_at).toISOString(),
+      trialStartedAt: new Date(r.trial_started_at).toISOString(),
+      trialEndsAt: new Date(r.trial_ends_at).toISOString(),
+      status: r.status,
+      createdAt: new Date(r.created_at).toISOString(),
+    }));
+  }
+
+  async loadAllChildProfiles(): Promise<ChildProfileRecord[]> {
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      'SELECT * FROM child_profiles WHERE is_active = 1',
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      userId: r.user_id,
+      nickname: r.nickname,
+      avatarKey: r.avatar_key,
+      ageZone: r.age_zone,
+      manualZoneOverride: Boolean(r.manual_zone_override),
+      preferredLang: r.preferred_lang,
+      isActive: Boolean(r.is_active),
+      createdAt: new Date(r.created_at).toISOString(),
+    }));
+  }
+
+  async loadAllOrders(): Promise<OrderRecord[]> {
+    const [rows] = await this.pool.query<RowDataPacket[]>('SELECT * FROM orders');
+    return rows.map((r) => ({
+      id: r.id,
+      userId: r.user_id,
+      planCode: r.plan_code,
+      razorpayOrderId: r.razorpay_order_id,
+      billingChannel: r.billing_channel,
+      grossAmountPaise: Number(r.gross_amount_paise),
+      upgradeCreditPaise: Number(r.upgrade_credit_paise),
+      netPayablePaise: Number(r.net_payable_paise),
+      gstAmountPaise: Number(r.gst_amount_paise),
+      currency: r.currency,
+      autoPayRequested: Boolean(r.auto_pay_requested),
+      status: r.status,
+      invoiceNumber: r.invoice_number ?? null,
+      createdAt: new Date(r.created_at).toISOString(),
+      updatedAt: new Date(r.updated_at).toISOString(),
+    }));
+  }
+
+  async loadAllEntitlements(): Promise<EntitlementRecord[]> {
+    const [rows] = await this.pool.query<RowDataPacket[]>('SELECT * FROM entitlements');
+    return rows.map((r) => ({
+      id: r.id,
+      userId: r.user_id,
+      planCode: r.plan_code,
+      sourceOrderId: r.source_order_id ?? null,
+      moduleScope: r.module_scope,
+      maxChildProfiles: Number(r.max_child_profiles),
+      includesVoiceStudio: Boolean(r.includes_voice_studio),
+      includesPdfs: Boolean(r.includes_pdfs),
+      includesFutureUpdates: Boolean(r.includes_future_updates),
+      startsAt: new Date(r.starts_at).toISOString(),
+      expiresAt: r.expires_at ? new Date(r.expires_at).toISOString() : null,
+      status: r.status,
+      createdAt: new Date(r.created_at).toISOString(),
+    }));
+  }
+
+  async loadAllPlans(): Promise<PricingPlanRecord[]> {
+    return this.loadActivePlans();
+  }
+
+  async updatePlan(plan: PricingPlanRecord): Promise<void> {
+    await this.pool.execute(
+      'UPDATE pricing_plans SET amount_paise = ?, is_active = ? WHERE code = ?',
+      [plan.amountPaise, plan.isActive ? 1 : 0, plan.code],
+    );
+  }
+
+  async upsertGiftCode(g: {
+    id: string;
+    codeHash: string;
+    planCode: string;
+    senderOrderRef: string | null;
+    greetingMessage: string | null;
+    status: string;
+    redeemedByUserId: string | null;
+    redeemedAt: string | null;
+    expiresAt: string | null;
+  }): Promise<void> {
+    await this.pool.execute(
+      `INSERT INTO gift_codes (
+        id, code_hash, plan_code, sender_order_ref, greeting_message, status,
+        redeemed_by_user_id, redeemed_at, expires_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON DUPLICATE KEY UPDATE
+        status = VALUES(status),
+        redeemed_by_user_id = VALUES(redeemed_by_user_id),
+        redeemed_at = VALUES(redeemed_at)`,
+      [
+        g.id,
+        g.codeHash,
+        g.planCode,
+        g.senderOrderRef,
+        g.greetingMessage,
+        g.status,
+        g.redeemedByUserId,
+        g.redeemedAt ? this.toMysqlDatetime(g.redeemedAt) : null,
+        g.expiresAt ? this.toMysqlDatetime(g.expiresAt) : null,
+      ],
+    );
+  }
+
+  async loadAllGiftCodes(): Promise<
+    Array<{
+      id: string;
+      codeHash: string;
+      planCode: string;
+      senderOrderRef: string | null;
+      greetingMessage: string | null;
+      status: 'unused' | 'redeemed' | 'expired' | 'revoked';
+      redeemedByUserId: string | null;
+      redeemedAt: string | null;
+      expiresAt: string | null;
+      createdAt: string;
+    }>
+  > {
+    const [rows] = await this.pool.query<RowDataPacket[]>('SELECT * FROM gift_codes');
+    return rows.map((r) => ({
+      id: r.id,
+      codeHash: r.code_hash,
+      planCode: r.plan_code,
+      senderOrderRef: r.sender_order_ref ?? null,
+      greetingMessage: r.greeting_message ?? null,
+      status: r.status,
+      redeemedByUserId: r.redeemed_by_user_id ?? null,
+      redeemedAt: r.redeemed_at ? new Date(r.redeemed_at).toISOString() : null,
+      expiresAt: r.expires_at ? new Date(r.expires_at).toISOString() : null,
+      createdAt: new Date(r.created_at).toISOString(),
+    }));
+  }
+
   async softDeleteUser(userId: string): Promise<void> {
     await this.pool.execute(
       `UPDATE users SET status = 'deleted', phone = NULL, email = NULL, display_name = NULL WHERE id = ?`,

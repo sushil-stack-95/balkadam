@@ -76,6 +76,7 @@
     </div>
   </main>
 
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <script src="./app.js"></script>
   <script>
     if (!BS.getToken()) window.location.href = './login.html';
@@ -135,9 +136,53 @@
           method: 'POST',
           body: JSON.stringify({ planCode, billingChannel: 'web_upi', autoPayRequested: false }),
         });
+
+        const ck = res.razorpayCheckout;
+        if (res.upstreamMode === 'live' && typeof window.Razorpay === 'function') {
+          const rzp = new window.Razorpay({
+            key: ck.key,
+            amount: ck.amount,
+            currency: ck.currency,
+            name: ck.name || 'BalKadam',
+            description: ck.description,
+            order_id: ck.order_id,
+            prefill: ck.prefill || {},
+            theme: { color: '#F28C28' },
+            handler: async (response) => {
+              try {
+                const verified = await BS.api('/api/v1/payments/razorpay/verify', {
+                  method: 'POST',
+                  body: JSON.stringify({
+                    razorpayOrderId: response.razorpay_order_id,
+                    razorpayPaymentId: response.razorpay_payment_id,
+                    razorpaySignature: response.razorpay_signature,
+                    method: 'upi',
+                    upiFlow: 'web_checkout',
+                  }),
+                });
+                BS.showMsg(
+                  msg,
+                  `🎉 Payment verified! Active plan: ${verified.access.planCode}. Receipt is ready below.`,
+                );
+                loadAll();
+              } catch (err) {
+                BS.showMsg(msg, `Payment verification failed: ${err.message}`, true);
+              }
+            },
+            modal: {
+              ondismiss: () => BS.showMsg(msg, 'Payment cancelled. No amount was charged.', true),
+            },
+          });
+          rzp.on('payment.failed', (resp) => {
+            BS.showMsg(msg, `Payment failed: ${resp.error?.description || 'Please try again.'}`, true);
+          });
+          rzp.open();
+          return;
+        }
+
         BS.showMsg(
           msg,
-          `Order created: ${res.order.razorpayOrderId} (Payable: ₹${(res.order.netPayablePaise / 100).toFixed(2)}, Upgrade Credit: ₹${(res.order.upgradeCreditPaise / 100).toFixed(2)}, Mode: ${res.upstreamMode}). Connect live Razorpay Checkout popup after adding live keys.`,
+          `Order created: ${res.order.razorpayOrderId} (Payable: ₹${(res.order.netPayablePaise / 100).toFixed(2)}, Upgrade Credit: ₹${(res.order.upgradeCreditPaise / 100).toFixed(2)}, Mode: ${res.upstreamMode}).`,
         );
         loadAll();
       } catch (err) {
