@@ -97,6 +97,19 @@ class ContentItem {
   final BilingualText? symbol;
   final List<QuizQuestion> quiz;
 
+  String? bundledAssetImage() {
+    switch (id) {
+      case 'myth_bal_ganesha':
+        return 'assets/images/mythology/bal_ganesha.jpg';
+      case 'myth_bal_krishna':
+        return 'assets/images/mythology/bal_krishna.jpg';
+      case 'myth_bal_hanuman':
+        return 'assets/images/mythology/bal_hanuman.jpg';
+      default:
+        return null;
+    }
+  }
+
   String emojiIcon() {
     switch (id) {
       case 'myth_bal_ganesha':

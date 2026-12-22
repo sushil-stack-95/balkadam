@@ -10,7 +10,7 @@ class BharatSanskarApiClient {
   })  : baseUrl = (baseUrl ??
                 const String.fromEnvironment(
                   'API_BASE_URL',
-                  defaultValue: 'http://10.0.2.2:3000',
+                  defaultValue: 'https://balkadam.vibears.in',
                 ))
             .replaceAll(RegExp(r'/$'), ''),
         _client = httpClient ?? http.Client();

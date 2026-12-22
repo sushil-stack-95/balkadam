@@ -78,7 +78,18 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(item.emojiIcon(), style: const TextStyle(fontSize: 44)),
+                      if (item.bundledAssetImage() != null)
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: Image.asset(
+                            item.bundledAssetImage()!,
+                            width: 84,
+                            height: 84,
+                            fit: BoxFit.cover,
+                          ),
+                        )
+                      else
+                        Text(item.emojiIcon(), style: const TextStyle(fontSize: 44)),
                       const SizedBox(height: 8),
                       Text(
                         item.name.of(c.lang),
@@ -159,7 +170,18 @@ class _DetailCardState extends State<_DetailCard> {
             ),
             child: Column(
               children: [
-                Text(item.emojiIcon(), style: const TextStyle(fontSize: 72)),
+                if (item.bundledAssetImage() != null)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(24),
+                    child: Image.asset(
+                      item.bundledAssetImage()!,
+                      width: 160,
+                      height: 160,
+                      fit: BoxFit.cover,
+                    ),
+                  )
+                else
+                  Text(item.emojiIcon(), style: const TextStyle(fontSize: 72)),
                 const SizedBox(height: 8),
                 Text(
                   item.name.of(lang),
