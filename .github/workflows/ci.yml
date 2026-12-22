@@ -54,6 +54,27 @@ jobs:
         with:
           channel: stable
 
+      - name: Configure Play Store Upload Signing (if secrets exist)
+        working-directory: app/android
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+          UPLOAD_STORE_PASSWORD: ${{ secrets.UPLOAD_STORE_PASSWORD }}
+        run: |
+          if [ -n "$UPLOAD_KEYSTORE_BASE64" ] && [ -n "$UPLOAD_KEY_ALIAS" ] && [ -n "$UPLOAD_KEY_PASSWORD" ] && [ -n "$UPLOAD_STORE_PASSWORD" ]; then
+            echo "$UPLOAD_KEYSTORE_BASE64" | base64 -d > app/upload-keystore.jks
+            cat > key.properties <<EOF
+          storePassword=$UPLOAD_STORE_PASSWORD
+          keyPassword=$UPLOAD_KEY_PASSWORD
+          keyAlias=$UPLOAD_KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+            echo "Release upload signing configured!"
+          else
+            echo "No signing secrets found — building preview-signed artifacts."
+          fi
+
       - name: Build BalKadam Release APK & AAB
         working-directory: app
         run: |
