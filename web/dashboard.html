@@ -1,0 +1,205 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>My Account &amp; Purchases — BalKadam</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="./index.html">🌼 <span>BalKadam</span> Kids</a>
+      <nav class="nav-links">
+        <a href="./index.html">Home</a>
+        <a href="./admin.html" id="adminLink" style="display:none;">Admin Panel</a>
+        <button class="btn btn-outline btn-sm" id="logoutBtn">Logout</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container" style="padding:28px 20px;">
+    <div id="globalMsg" class="msg"></div>
+
+    <div class="grid-2" style="margin-bottom:20px;">
+      <div class="card">
+        <span class="pill" id="planBadge">Loading...</span>
+        <h2 style="margin:10px 0 4px;" id="welcomeTitle">Parent Dashboard</h2>
+        <p class="muted" id="planMeta"></p>
+      </div>
+      <div class="card" id="gift">
+        <h3 style="margin-top:0;">🎁 Redeem Gift Box Code</h3>
+        <form id="giftForm" style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="giftCode" type="text" placeholder="Try BALKADAM-2026-DEMO" style="flex:1;min-width:180px;padding:10px;border-radius:10px;border:1.5px solid #dfd3c0;" required />
+          <button class="btn btn-secondary" type="submit">Redeem</button>
+        </form>
+        <p class="muted" style="margin:8px 0 0;">Unlocks 1-Year Annual Family Pass instantly across all your devices.</p>
+      </div>
+    </div>
+
+    <section style="padding-top:10px;">
+      <h2>Buy or Upgrade Plan (Razorpay + UPI)</h2>
+      <p class="muted">Default is One-Time UPI Pay (No Auto-Debit). Upgrade credits apply automatically from our server.</p>
+      <div class="grid-3" id="plansGrid"></div>
+    </section>
+
+    <div class="grid-2" style="margin-top:20px;">
+      <div class="card">
+        <h3 style="margin-top:0;">Child Profiles <span class="muted" id="profileCap"></span></h3>
+        <div id="profilesList" style="margin-bottom:14px;"></div>
+        <form id="profileForm" style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="kidNick" type="text" placeholder="Nickname (e.g., Aarav)" required style="flex:1;min-width:130px;padding:10px;border-radius:10px;border:1.5px solid #dfd3c0;" />
+          <select id="kidZone" style="padding:10px;border-radius:10px;border:1.5px solid #dfd3c0;">
+            <option value="1_2">1–2 Saal</option>
+            <option value="3_4" selected>3–4 Saal</option>
+            <option value="5_6">5–6 Saal</option>
+          </select>
+          <button class="btn btn-primary btn-sm" type="submit">Add Child</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">My Orders &amp; Receipts</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Plan</th><th>Amount</th><th>Status</th><th>Receipt</th></tr></thead>
+            <tbody id="ordersBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:20px;border-color:#ffcdd2;">
+      <h3 style="margin-top:0;color:var(--red);">Danger Zone — Account Deletion</h3>
+      <p class="muted">Deletes your account, child profiles, and entitlements from the server (DPDP Act 2023 &amp; Google Play policy).</p>
+      <button class="btn btn-danger btn-sm" id="deleteBtn">Delete My Account</button>
+    </div>
+  </main>
+
+  <script src="./app.js"></script>
+  <script>
+    if (!BS.getToken()) window.location.href = './login.html';
+    const msg = document.getElementById('globalMsg');
+    document.getElementById('logoutBtn').onclick = () => BS.logout('./login.html');
+
+    async function loadAll() {
+      try {
+        const [me, pricing] = await Promise.all([
+          BS.api('/api/v1/me'),
+          BS.api('/api/v1/pricing/plans'),
+        ]);
+        if (me.user.role !== 'parent') {
+          document.getElementById('adminLink').style.display = 'inline-block';
+        }
+        document.getElementById('welcomeTitle').textContent = `Namaste, ${me.user.displayName || me.user.email || me.user.phone}`;
+        document.getElementById('planBadge').textContent = `Active Plan: ${me.access.planCode}`;
+        document.getElementById('planMeta').textContent = me.access.isTrialActive
+          ? `7-Day Free Preview active until ${new Date(me.access.trialEndsAt).toLocaleDateString()} • Up to ${me.access.maxChildProfiles} kids`
+          : `Up to ${me.access.maxChildProfiles} kids • ${me.access.expiresAt ? 'Expires ' + new Date(me.access.expiresAt).toLocaleDateString() : 'Lifetime Access'}`;
+        document.getElementById('profileCap').textContent = `(${me.profiles.length}/${me.access.maxChildProfiles})`;
+
+        document.getElementById('profilesList').innerHTML = me.profiles.length
+          ? me.profiles.map((p) => `<span class="pill pill-orange" style="margin:0 6px 6px 0;">🌼 ${BS.esc(p.nickname)} (${BS.esc(p.ageZone.replace('_', '–'))})</span>`).join('')
+          : '<p class="muted">No child profile added yet.</p>';
+
+        document.getElementById('ordersBody').innerHTML = me.orders.length
+          ? me.orders.map((o) => `
+              <tr>
+                <td>${BS.esc(o.planCode)}</td>
+                <td>₹${(o.netPayablePaise / 100).toFixed(2)}</td>
+                <td><span class="pill ${o.status === 'paid' ? '' : 'pill-orange'}">${BS.esc(o.status)}</span></td>
+                <td>${o.status === 'paid' ? `<button class="btn btn-outline btn-sm" onclick="openReceipt('${BS.esc(o.id)}')">View</button>` : '—'}</td>
+              </tr>`).join('')
+          : '<tr><td colspan="4" class="muted">No orders yet.</td></tr>';
+
+        const paidPlans = pricing.plans.filter((p) => p.tier !== 'free' && p.availableNow);
+        document.getElementById('plansGrid').innerHTML = paidPlans.map((p) => `
+          <div class="card ${p.recommended ? 'featured' : ''}">
+            <h3 style="margin:0;">${BS.esc(p.name)}</h3>
+            <div class="price">₹${p.priceInr}</div>
+            <p class="muted">${p.maxChildProfiles} kid(s) • ${p.durationDays ? p.durationDays + ' days' : 'Forever'}</p>
+            <button class="btn ${p.recommended ? 'btn-primary' : 'btn-outline'}" style="width:100%;" onclick="buyPlan('${BS.esc(p.code)}')">Pay via Razorpay UPI</button>
+          </div>`).join('');
+      } catch (err) {
+        if (err.message.includes('401') || err.message.toLowerCase().includes('token')) {
+          BS.logout('./login.html');
+        } else {
+          BS.showMsg(msg, err.message, true);
+        }
+      }
+    }
+
+    window.buyPlan = async (planCode) => {
+      try {
+        const res = await BS.api('/api/v1/orders/razorpay', {
+          method: 'POST',
+          body: JSON.stringify({ planCode, billingChannel: 'web_upi', autoPayRequested: false }),
+        });
+        BS.showMsg(
+          msg,
+          `Order created: ${res.order.razorpayOrderId} (Payable: ₹${(res.order.netPayablePaise / 100).toFixed(2)}, Upgrade Credit: ₹${(res.order.upgradeCreditPaise / 100).toFixed(2)}, Mode: ${res.upstreamMode}). Connect live Razorpay Checkout popup after adding live keys.`,
+        );
+        loadAll();
+      } catch (err) {
+        BS.showMsg(msg, err.message, true);
+      }
+    };
+
+    window.openReceipt = async (orderId) => {
+      try {
+        const res = await BS.api(`/api/v1/orders/${orderId}/invoice`);
+        const w = window.open('', '_blank');
+        w.document.write(res.html);
+        w.document.close();
+      } catch (err) {
+        BS.showMsg(msg, err.message, true);
+      }
+    };
+
+    document.getElementById('giftForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await BS.api('/api/v1/gifts/redeem', {
+          method: 'POST',
+          body: JSON.stringify({ code: document.getElementById('giftCode').value }),
+        });
+        BS.showMsg(msg, `🎁 ${res.greetingMessage || 'Gift code redeemed!'}`);
+        document.getElementById('giftCode').value = '';
+        loadAll();
+      } catch (err) {
+        BS.showMsg(msg, err.message, true);
+      }
+    });
+
+    document.getElementById('profileForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await BS.api('/api/v1/profiles', {
+          method: 'POST',
+          body: JSON.stringify({
+            nickname: document.getElementById('kidNick').value,
+            ageZone: document.getElementById('kidZone').value,
+          }),
+        });
+        document.getElementById('kidNick').value = '';
+        BS.showMsg(msg, 'Child profile added!');
+        loadAll();
+      } catch (err) {
+        BS.showMsg(msg, err.message, true);
+      }
+    });
+
+    document.getElementById('deleteBtn').onclick = async () => {
+      if (!confirm('Permanently delete your account and child profiles?')) return;
+      try {
+        await BS.api('/api/v1/account', { method: 'DELETE' });
+        BS.logout('./index.html');
+      } catch (err) {
+        BS.showMsg(msg, err.message, true);
+      }
+    };
+
+    loadAll();
+  </script>
+</body>
+</html>

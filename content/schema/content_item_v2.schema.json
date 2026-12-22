@@ -1,0 +1,88 @@
+﻿{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BalKadam Content Item v2",
+  "type": "object",
+  "required": ["schema_version", "id", "category", "pack_id", "updated_at", "image", "name", "age_content"],
+  "properties": {
+    "schema_version": { "const": 2 },
+    "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+    "category": { "type": "string", "enum": ["fruits", "animals", "vegetables", "birds", "mythology"] },
+    "pack_id": { "type": "string" },
+    "updated_at": { "type": "string" },
+    "is_free_sample": { "type": "boolean" },
+    "image": { "type": "string" },
+    "name": {
+      "type": "object",
+      "required": ["hi", "en"],
+      "properties": {
+        "hi": { "type": "string", "minLength": 1 },
+        "en": { "type": "string", "minLength": 1 }
+      }
+    },
+    "age_content": {
+      "type": "object",
+      "required": ["1_2", "3_4", "5_6"],
+      "properties": {
+        "1_2": {
+          "type": "object",
+          "required": ["tagline", "audio"],
+          "properties": {
+            "tagline": { "$ref": "#/$defs/bilingualText" },
+            "audio": { "$ref": "#/$defs/bilingualAudio" }
+          }
+        },
+        "3_4": {
+          "type": "object",
+          "required": ["summary", "audio"],
+          "properties": {
+            "summary": { "$ref": "#/$defs/bilingualText" },
+            "audio": { "$ref": "#/$defs/bilingualAudio" }
+          }
+        },
+        "5_6": {
+          "type": "object",
+          "required": ["benefits_or_story", "care_or_moral", "audio"],
+          "properties": {
+            "benefits_or_story": { "$ref": "#/$defs/bilingualText" },
+            "care_or_moral": { "$ref": "#/$defs/bilingualText" },
+            "audio": { "$ref": "#/$defs/bilingualAudio" },
+            "quiz": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["q", "options", "answer_index"],
+                "properties": {
+                  "q": { "$ref": "#/$defs/bilingualText" },
+                  "options": {
+                    "type": "array",
+                    "minItems": 2,
+                    "items": { "$ref": "#/$defs/bilingualText" }
+                  },
+                  "answer_index": { "type": "integer", "minimum": 0 }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "bilingualText": {
+      "type": "object",
+      "required": ["hi", "en"],
+      "properties": {
+        "hi": { "type": "string", "minLength": 1 },
+        "en": { "type": "string", "minLength": 1 }
+      }
+    },
+    "bilingualAudio": {
+      "type": "object",
+      "required": ["hi", "en"],
+      "properties": {
+        "hi": { "type": "string", "pattern": "\\.opus$" },
+        "en": { "type": "string", "pattern": "\\.opus$" }
+      }
+    }
+  }
+}

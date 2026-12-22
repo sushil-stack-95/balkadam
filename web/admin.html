@@ -1,0 +1,268 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RBAC Admin Console — BalKadam</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="./index.html">🛡️ <span>BalKadam</span> Admin</a>
+      <nav class="nav-links">
+        <span class="pill pill-teal" id="rolePill" style="display:none;">Role</span>
+        <a href="./index.html">Public Site</a>
+        <a href="./dashboard.html">User Portal</a>
+        <button class="btn btn-outline btn-sm" id="logoutBtn" style="display:none;">Logout</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Admin Login Gate -->
+    <div id="loginBox" class="card" style="max-width:440px;margin:48px auto;">
+      <h2 style="margin:0 0 6px;">Admin Sign In</h2>
+      <p class="muted" style="margin:0 0 16px;">RBAC-protected console (<code>super_admin</code>, <code>content_manager</code>, <code>support</code>, <code>finance_viewer</code>).</p>
+      <div id="loginMsg" class="msg"></div>
+      <form id="adminLoginForm">
+        <div class="field">
+          <label for="adminEmail">Email</label>
+          <input id="adminEmail" type="email" value="admin@balkadam.vibears.in" required />
+        </div>
+        <div class="field">
+          <label for="adminPassword">Password</label>
+          <input id="adminPassword" type="password" placeholder="Enter admin password" required />
+        </div>
+        <button class="btn btn-primary" style="width:100%;" type="submit">Sign In to Admin</button>
+      </form>
+      <p class="muted" style="margin-top:14px;font-size:12px;">Default local dev password is in <code>backend/src/config.ts</code> (change <code>ADMIN_PASSWORD</code> in production <code>.env</code>).</p>
+    </div>
+
+    <!-- Admin Shell -->
+    <div id="adminApp" class="admin-shell" style="display:none;">
+      <aside class="sidebar card" style="padding:14px;">
+        <button class="tab-btn active" data-tab="overview">📊 Overview</button>
+        <button class="tab-btn" data-tab="users">👥 Users &amp; Roles</button>
+        <button class="tab-btn" data-tab="orders">💰 Orders &amp; Revenue</button>
+        <button class="tab-btn" data-tab="plans">🏷️ Pricing Plans</button>
+        <button class="tab-btn" data-tab="gifts">🎁 Gift Codes</button>
+        <button class="tab-btn" data-tab="content">📦 Content Packs</button>
+      </aside>
+
+      <section style="padding:0;">
+        <div id="adminMsg" class="msg"></div>
+        <div id="tabContent" class="card"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="./app.js"></script>
+  <script>
+    const ROLE_PERMS = {
+      super_admin:     ['overview', 'users', 'orders', 'plans', 'gifts', 'content'],
+      finance_viewer:  ['overview', 'users', 'orders', 'plans'],
+      support:         ['overview', 'users', 'orders', 'gifts'],
+      content_manager: ['overview', 'content'],
+      parent:          [],
+    };
+
+    const loginBox = document.getElementById('loginBox');
+    const adminApp = document.getElementById('adminApp');
+    const rolePill = document.getElementById('rolePill');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const tabContent = document.getElementById('tabContent');
+    const adminMsg = document.getElementById('adminMsg');
+
+    let currentRole = null;
+
+    document.getElementById('logoutBtn').onclick = () => BS.logout('./admin.html');
+
+    document.getElementById('adminLoginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const data = await BS.api('/api/v1/auth/web/login', {
+          method: 'POST',
+          body: JSON.stringify({
+            identifier: document.getElementById('adminEmail').value,
+            password: document.getElementById('adminPassword').value,
+          }),
+        });
+        if (data.user.role === 'parent') {
+          return BS.showMsg(document.getElementById('loginMsg'), 'Access denied: parent account cannot open Admin Console.', true);
+        }
+        BS.setSession(data);
+        initAdmin(data.user.role);
+      } catch (err) {
+        BS.showMsg(document.getElementById('loginMsg'), err.message, true);
+      }
+    });
+
+    function initAdmin(role) {
+      currentRole = role;
+      loginBox.style.display = 'none';
+      adminApp.style.display = 'grid';
+      rolePill.style.display = 'inline-flex';
+      logoutBtn.style.display = 'inline-flex';
+      rolePill.textContent = `Role: ${role}`;
+
+      const allowed = ROLE_PERMS[role] || [];
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        const tab = btn.dataset.tab;
+        btn.disabled = !allowed.includes(tab);
+        btn.onclick = () => {
+          document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          renderTab(tab);
+        };
+      });
+      renderTab('overview');
+    }
+
+    async function renderTab(tab) {
+      adminMsg.className = 'msg';
+      tabContent.innerHTML = '<p class="muted">Loading...</p>';
+      try {
+        if (tab === 'overview') {
+          const data = await BS.api('/api/v1/admin/overview');
+          const k = data.kpis;
+          tabContent.innerHTML = `
+            <h2 style="margin-top:0;">Overview KPIs</h2>
+            <div class="grid-4" style="margin-bottom:20px;">
+              <div class="card"><div class="muted">Active Users</div><div class="kpi-val">${k.totalActiveUsers}</div></div>
+              <div class="card"><div class="muted">Paid Users</div><div class="kpi-val">${k.paidUsers}</div></div>
+              <div class="card"><div class="muted">Gross Revenue</div><div class="kpi-val">₹${k.grossRevenueInr.toFixed(0)}</div></div>
+              <div class="card"><div class="muted">Unused Gift Codes</div><div class="kpi-val">${k.unusedGiftCodes}</div></div>
+            </div>
+            <h3>Recent RBAC Audit Logs</h3>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Time</th><th>Role</th><th>Action</th><th>Target</th></tr></thead>
+              <tbody>${data.recentAuditLogs.length ? data.recentAuditLogs.map((l) => `
+                <tr><td>${new Date(l.createdAt).toLocaleString()}</td><td>${BS.esc(l.actorRole)}</td><td>${BS.esc(l.action)}</td><td>${BS.esc(l.targetType)} ${BS.esc(l.targetId)}</td></tr>`).join('')
+                : '<tr><td colspan="4" class="muted">No admin actions yet.</td></tr>'}</tbody>
+            </table></div>`;
+        } else if (tab === 'users') {
+          const data = await BS.api('/api/v1/admin/users');
+          const canEdit = currentRole === 'super_admin';
+          tabContent.innerHTML = `
+            <h2 style="margin-top:0;">Users &amp; RBAC Roles</h2>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Contact</th><th>Role</th><th>Plan</th><th>Kids</th><th>Status</th></tr></thead>
+              <tbody>${data.users.map((u) => `
+                <tr>
+                  <td>${BS.esc(u.email || u.phone || u.id)}</td>
+                  <td>${canEdit ? `<select onchange="changeRole('${BS.esc(u.id)}', this.value)">
+                    ${['parent','content_manager','support','finance_viewer','super_admin'].map((r) => `<option value="${r}" ${u.role===r?'selected':''}>${r}</option>`).join('')}
+                  </select>` : BS.esc(u.role)}</td>
+                  <td>${BS.esc(u.activePlan)}</td>
+                  <td>${u.profilesCount}</td>
+                  <td>${BS.esc(u.status)}</td>
+                </tr>`).join('')}</tbody>
+            </table></div>`;
+        } else if (tab === 'orders') {
+          const data = await BS.api('/api/v1/admin/orders');
+          tabContent.innerHTML = `
+            <h2 style="margin-top:0;">Orders &amp; Revenue Ledger</h2>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Order ID</th><th>User</th><th>Plan</th><th>Channel</th><th>Net INR</th><th>Status</th></tr></thead>
+              <tbody>${data.orders.length ? data.orders.map((o) => `
+                <tr><td>${BS.esc(o.razorpayOrderId)}</td><td>${BS.esc(o.userContact)}</td><td>${BS.esc(o.planCode)}</td><td>${BS.esc(o.billingChannel)}</td><td>₹${o.netPayableInr.toFixed(2)}</td><td>${BS.esc(o.status)}</td></tr>`).join('')
+                : '<tr><td colspan="6" class="muted">No orders yet.</td></tr>'}</tbody>
+            </table></div>`;
+        } else if (tab === 'plans') {
+          const data = await BS.api('/api/v1/admin/plans');
+          tabContent.innerHTML = `
+            <h2 style="margin-top:0;">Structured Pricing Plans</h2>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Code</th><th>Name</th><th>Tier</th><th>Price (₹)</th><th>Active</th><th>Action</th></tr></thead>
+              <tbody>${data.plans.map((p) => `
+                <tr>
+                  <td><code>${BS.esc(p.code)}</code></td>
+                  <td>${BS.esc(p.name)}</td>
+                  <td>${BS.esc(p.tier)}</td>
+                  <td><input type="number" id="px_${BS.esc(p.code)}" value="${p.priceInr}" style="width:90px;padding:6px;" /></td>
+                  <td><input type="checkbox" id="ac_${BS.esc(p.code)}" ${p.isActive?'checked':''} /></td>
+                  <td><button class="btn btn-primary btn-sm" onclick="savePlan('${BS.esc(p.code)}')">Save</button></td>
+                </tr>`).join('')}</tbody>
+            </table></div>`;
+        } else if (tab === 'gifts') {
+          const data = await BS.api('/api/v1/admin/gifts');
+          tabContent.innerHTML = `
+            <h2 style="margin-top:0;">Gift Box Codes</h2>
+            <form id="genGiftForm" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+              <select id="giftPlan" style="padding:10px;border-radius:10px;border:1.5px solid #dfd3c0;">
+                <option value="annual_regular">Annual Family Pass (₹399)</option>
+                <option value="lifetime_regular">Lifetime Pass (₹999)</option>
+              </select>
+              <input id="giftMsg" type="text" placeholder="Greeting message" style="flex:1;min-width:180px;padding:10px;border-radius:10px;border:1.5px solid #dfd3c0;" />
+              <button class="btn btn-secondary" type="submit">Generate Code</button>
+            </form>
+            <div id="newCodeBox" class="msg"></div>
+            <div class="table-wrap"><table>
+              <thead><tr><th>ID</th><th>Plan</th><th>Ref</th><th>Status</th><th>Expires</th></tr></thead>
+              <tbody>${data.gifts.map((g) => `
+                <tr><td>${BS.esc(g.id.slice(0,10))}</td><td>${BS.esc(g.planCode)}</td><td>${BS.esc(g.senderOrderRef)}</td><td>${BS.esc(g.status)}</td><td>${g.expiresAt ? new Date(g.expiresAt).toLocaleDateString() : '—'}</td></tr>`).join('')}</tbody>
+            </table></div>`;
+          document.getElementById('genGiftForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const res = await BS.api('/api/v1/admin/gifts/generate', {
+              method: 'POST',
+              body: JSON.stringify({
+                planCode: document.getElementById('giftPlan').value,
+                greetingMessage: document.getElementById('giftMsg').value,
+              }),
+            });
+            BS.showMsg(document.getElementById('newCodeBox'), `Generated (save now, shown once!): ${res.code}`);
+            renderTab('gifts');
+            setTimeout(() => BS.showMsg(adminMsg, `Last generated Gift Code (copy now!): ${res.code}`), 50);
+          };
+        } else if (tab === 'content') {
+          const data = await BS.api('/api/v1/admin/content/packs');
+          tabContent.innerHTML = `
+            <h2 style="margin-top:0;">Content Pack Manifests (Schema v2)</h2>
+            <p class="muted">Default Habits count: <strong>${data.defaultHabitsCount}</strong></p>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Pack ID</th><th>Version</th><th>Items (Free)</th><th>Size</th><th>SHA-256</th></tr></thead>
+              <tbody>${data.packs.map((p) => `
+                <tr><td>${BS.esc(p.packId)}</td><td>${BS.esc(p.version)}</td><td>${p.itemCount} (${p.freeSampleCount})</td><td>${(p.jsonSizeBytes/1024).toFixed(1)} KB</td><td><code>${BS.esc(p.contentHash.slice(0,14))}...</code></td></tr>`).join('')}</tbody>
+            </table></div>`;
+        }
+      } catch (err) {
+        BS.showMsg(adminMsg, err.message, true);
+      }
+    }
+
+    window.changeRole = async (userId, role) => {
+      try {
+        await BS.api(`/api/v1/admin/users/${userId}/role`, {
+          method: 'PATCH',
+          body: JSON.stringify({ role }),
+        });
+        BS.showMsg(adminMsg, `Updated user role to ${role}.`);
+      } catch (err) {
+        BS.showMsg(adminMsg, err.message, true);
+      }
+    };
+
+    window.savePlan = async (code) => {
+      try {
+        const priceInr = Number(document.getElementById(`px_${code}`).value);
+        const isActive = document.getElementById(`ac_${code}`).checked;
+        await BS.api(`/api/v1/admin/plans/${code}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ amountPaise: Math.round(priceInr * 100), isActive }),
+        });
+        BS.showMsg(adminMsg, `Saved pricing plan ${code} (₹${priceInr}).`);
+      } catch (err) {
+        BS.showMsg(adminMsg, err.message, true);
+      }
+    };
+
+    // Auto-resume session if already logged in as admin role
+    const existing = BS.getUser();
+    if (BS.getToken() && existing && existing.role && existing.role !== 'parent') {
+      initAdmin(existing.role);
+    }
+  </script>
+</body>
+</html>

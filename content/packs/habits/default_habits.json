@@ -1,0 +1,10 @@
+[
+  { "id": "habit_morning_pranam", "slot": "morning", "title": { "hi": "सुबह उठकर प्रणाम बोलना", "en": "Morning Pranam to elders" }, "icon_key": "pranam", "is_free_starter": true, "display_order": 1 },
+  { "id": "habit_brush_teeth", "slot": "morning", "title": { "hi": "अच्छे से ब्रश करना", "en": "Brush teeth properly" }, "icon_key": "toothbrush", "is_free_starter": true, "display_order": 2 },
+  { "id": "habit_wash_hands", "slot": "afternoon", "title": { "hi": "खाने से पहले हाथ धोना", "en": "Wash hands before meals" }, "icon_key": "hands", "is_free_starter": true, "display_order": 3 },
+  { "id": "habit_magic_words", "slot": "afternoon", "title": { "hi": "Please, Sorry, Thank You बोलना", "en": "Use Magic Words kindly" }, "icon_key": "heart", "is_free_starter": false, "display_order": 4 },
+  { "id": "habit_tidy_toys", "slot": "evening", "title": { "hi": "खेलने के बाद खिलौने समेटना", "en": "Tidy up toys after play" }, "icon_key": "toys", "is_free_starter": false, "display_order": 5 },
+  { "id": "habit_water_plants", "slot": "evening", "title": { "hi": "पौधों और पक्षियों को पानी देना", "en": "Water plants / help birds" }, "icon_key": "leaf", "is_free_starter": false, "display_order": 6 },
+  { "id": "habit_night_brush", "slot": "bedtime", "title": { "hi": "सोने से पहले ब्रश करना", "en": "Brush teeth before bedtime" }, "icon_key": "moon", "is_free_starter": false, "display_order": 7 },
+  { "id": "habit_good_night", "slot": "bedtime", "title": { "hi": "मम्मी-पापा को Good Night बोलना", "en": "Say Good Night lovingly" }, "icon_key": "stars", "is_free_starter": false, "display_order": 8 }
+]

@@ -1,0 +1,221 @@
+[
+  {
+    "schema_version": 2,
+    "id": "myth_bal_ganesha",
+    "category": "mythology",
+    "pack_id": "mvp_mythology",
+    "updated_at": "2026-12-22T00:00:00Z",
+    "is_free_sample": true,
+    "image": "assets/mythology/bal_ganesha.webp",
+    "symbol": { "hi": "मोदक और मूषक", "en": "Modak & Little Mouse" },
+    "name": { "hi": "बाल गणेश", "en": "Bal Ganesha" },
+    "age_content": {
+      "1_2": {
+        "tagline": { "hi": "प्यारे गजानन — घंटी की मीठी धुन!", "en": "Sweet Ganesha — gentle temple bell!" },
+        "audio": {
+          "hi": "audio/v1/mythology/ganesha_1_2_hi.opus",
+          "en": "audio/v1/mythology/ganesha_1_2_en.opus"
+        }
+      },
+      "3_4": {
+        "summary": {
+          "hi": "हाथी जैसी प्यारी सूंड, मोदक है उनकी पसंद।",
+          "en": "Kind and wise with a sweet smile, Modaks are his favorite treat!"
+        },
+        "audio": {
+          "hi": "audio/v1/mythology/ganesha_3_4_hi.opus",
+          "en": "audio/v1/mythology/ganesha_3_4_en.opus"
+        }
+      },
+      "5_6": {
+        "benefits_or_story": {
+          "hi": "एक बार माता-पिता की परिक्रमा करने की प्रतियोगिता हुई। बाल गणेश ने समझा कि मम्मी-पापा ही मेरी पूरी दुनिया हैं, इसलिए उन्होंने मुस्कुराकर उन्हीं की परिक्रमा की और जीत गए!",
+          "en": "In a race around the whole world, Bal Ganesha lovingly circled his parents and said, 'You are my entire world!' His wisdom and love won everyone's heart."
+        },
+        "care_or_moral": {
+          "hi": "सीख: माता-पिता का आदर करना और शांत मन से सोचना सबसे बड़ी ताकत है।",
+          "en": "Moral: Respecting parents and thinking calmly is the greatest wisdom."
+        },
+        "audio": {
+          "hi": "audio/v1/mythology/ganesha_5_6_hi.opus",
+          "en": "audio/v1/mythology/ganesha_5_6_en.opus"
+        },
+        "quiz": [
+          {
+            "q": { "hi": "बाल गणेश को सबसे ज़्यादा क्या पसंद है?", "en": "What is Bal Ganesha's favorite sweet?" },
+            "options": [
+              { "hi": "मोदक", "en": "Modak" },
+              { "hi": "बर्फ", "en": "Ice" },
+              { "hi": "मिर्च", "en": "Chili" }
+            ],
+            "answer_index": 0
+          },
+          {
+            "q": { "hi": "बाल गणेश ने किसकी परिक्रमा की?", "en": "Whom did Bal Ganesha circle around?" },
+            "options": [
+              { "hi": "समुद्र की", "en": "The ocean" },
+              { "hi": "मम्मी-पापा की", "en": "His parents" },
+              { "hi": "बादलों की", "en": "The clouds" }
+            ],
+            "answer_index": 1
+          },
+          {
+            "q": { "hi": "इस कहानी से हमें क्या सीख मिली?", "en": "What did we learn from this story?" },
+            "options": [
+              { "hi": "ज़िद करना", "en": "Being stubborn" },
+              { "hi": "आदर और बुद्धिमानी", "en": "Respect and wisdom" },
+              { "hi": "शोर मचाना", "en": "Shouting loudly" }
+            ],
+            "answer_index": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "schema_version": 2,
+    "id": "myth_bal_krishna",
+    "category": "mythology",
+    "pack_id": "mvp_mythology",
+    "updated_at": "2026-12-22T00:00:00Z",
+    "is_free_sample": false,
+    "image": "assets/mythology/bal_krishna.webp",
+    "symbol": { "hi": "मोर पंख और बांसुरी", "en": "Peacock Feather & Flute" },
+    "name": { "hi": "बाल कृष्ण", "en": "Bal Krishna" },
+    "age_content": {
+      "1_2": {
+        "tagline": { "hi": "नटखट कान्हा — मीठी बांसुरी की धुन!", "en": "Cheerful Kanha — soft flute melody!" },
+        "audio": {
+          "hi": "audio/v1/mythology/krishna_1_2_hi.opus",
+          "en": "audio/v1/mythology/krishna_1_2_en.opus"
+        }
+      },
+      "3_4": {
+        "summary": {
+          "hi": "सिर पर मोर पंख, हाथों में बांसुरी, सबके प्यारे दोस्त हैं कान्हा।",
+          "en": "Peacock feather on his crown, flute in hand, a joyful friend to all."
+        },
+        "audio": {
+          "hi": "audio/v1/mythology/krishna_3_4_hi.opus",
+          "en": "audio/v1/mythology/krishna_3_4_en.opus"
+        }
+      },
+      "5_6": {
+        "benefits_or_story": {
+          "hi": "जब गोकुल के दोस्तों को भूख लगती थी, बाल कृष्ण सबके साथ अपना माखन और फल बाँटकर खाते थे। मिल-बाँटकर खाने और मुस्कुराने से हर किसी का दिन सुंदर बन जाता था।",
+          "en": "Whenever his friends in Gokul were hungry, Bal Krishna happily shared butter and fruits with everyone. Sharing and smiling together made every day joyful."
+        },
+        "care_or_moral": {
+          "hi": "सीख: दोस्तों के साथ मिल-बाँटकर रहना और सबसे प्रेम से बोलना।",
+          "en": "Moral: Share kindly with friends and speak with love."
+        },
+        "audio": {
+          "hi": "audio/v1/mythology/krishna_5_6_hi.opus",
+          "en": "audio/v1/mythology/krishna_5_6_en.opus"
+        },
+        "quiz": [
+          {
+            "q": { "hi": "बाल कृष्ण के मुकुट पर क्या होता है?", "en": "What sits on Bal Krishna's crown?" },
+            "options": [
+              { "hi": "मोर पंख", "en": "Peacock feather" },
+              { "hi": "पत्ता", "en": "Dry leaf" },
+              { "hi": "पत्थर", "en": "Stone" }
+            ],
+            "answer_index": 0
+          },
+          {
+            "q": { "hi": "कान्हा कौन-सा वाद्य बजाते हैं?", "en": "Which musical instrument does Kanha play?" },
+            "options": [
+              { "hi": "ढोल", "en": "Drum" },
+              { "hi": "बांसुरी", "en": "Flute" },
+              { "hi": "घंटी", "en": "Bell" }
+            ],
+            "answer_index": 1
+          },
+          {
+            "q": { "hi": "दोस्तों के साथ हमें क्या करना चाहिए?", "en": "What should we do with our friends?" },
+            "options": [
+              { "hi": "मिल-बाँटकर खाना", "en": "Share kindly" },
+              { "hi": "झगड़ा करना", "en": "Fight" },
+              { "hi": "अकेले छुप जाना", "en": "Hide everything" }
+            ],
+            "answer_index": 0
+          }
+        ]
+      }
+    }
+  },
+  {
+    "schema_version": 2,
+    "id": "myth_bal_hanuman",
+    "category": "mythology",
+    "pack_id": "mvp_mythology",
+    "updated_at": "2026-12-22T00:00:00Z",
+    "is_free_sample": false,
+    "image": "assets/mythology/bal_hanuman.webp",
+    "symbol": { "hi": "गदा और साहस", "en": "Gada & Courage" },
+    "name": { "hi": "बाल हनुमान", "en": "Bal Hanuman" },
+    "age_content": {
+      "1_2": {
+        "tagline": { "hi": "ताकतवर बाल हनुमान — प्यारी मुस्कान!", "en": "Brave Bal Hanuman — bright cheerful smile!" },
+        "audio": {
+          "hi": "audio/v1/mythology/hanuman_1_2_hi.opus",
+          "en": "audio/v1/mythology/hanuman_1_2_en.opus"
+        }
+      },
+      "3_4": {
+        "summary": {
+          "hi": "बहादुर, सच्चे और सबकी मदद करने वाले हमारे प्यारे हनुमान।",
+          "en": "Brave, truthful, and always ready to help everyone around him."
+        },
+        "audio": {
+          "hi": "audio/v1/mythology/hanuman_3_4_hi.opus",
+          "en": "audio/v1/mythology/hanuman_3_4_en.opus"
+        }
+      },
+      "5_6": {
+        "benefits_or_story": {
+          "hi": "छोटे हनुमान जब सुबह उठे, उन्हें आसमान में चमकता सूरज एक मीठा पका हुआ आम लगा! वे खुशी से उड़ते हुए उसे देखने गए। माँ अंजना ने प्यार से समझाया कि चमकती हुई चीज़ें दूर से देखनी चाहिए और दूसरों की मदद में ताकत लगानी चाहिए।",
+          "en": "One bright morning, little Hanuman thought the glowing Sun was a sweet mango! With gentle love, Maa Anjana taught him curiosity is wonderful, and true strength is used to help others safely."
+        },
+        "care_or_moral": {
+          "hi": "सीख: हिम्मत और जिज्ञासा अच्छी है, पर सुरक्षा और बड़ों की बात मानना ज़रूरी है।",
+          "en": "Moral: Be brave and curious, and always listen to elders to stay safe."
+        },
+        "audio": {
+          "hi": "audio/v1/mythology/hanuman_5_6_hi.opus",
+          "en": "audio/v1/mythology/hanuman_5_6_en.opus"
+        },
+        "quiz": [
+          {
+            "q": { "hi": "बाल हनुमान को सूरज किसकी तरह लगा था?", "en": "What did the Sun look like to little Hanuman?" },
+            "options": [
+              { "hi": "मीठा आम", "en": "A sweet mango" },
+              { "hi": "सेब", "en": "An apple" },
+              { "hi": "फूल", "en": "A flower" }
+            ],
+            "answer_index": 0
+          },
+          {
+            "q": { "hi": "हमें अपनी ताकत का इस्तेमाल किसके लिए करना चाहिए?", "en": "How should we use our strength?" },
+            "options": [
+              { "hi": "दूसरों की मदद के लिए", "en": "To help others" },
+              { "hi": "तंग करने के लिए", "en": "To tease others" },
+              { "hi": "चीज़ें तोड़ने के लिए", "en": "To break toys" }
+            ],
+            "answer_index": 0
+          },
+          {
+            "q": { "hi": "नई चीज़ें देखते समय किसकी बात माननी चाहिए?", "en": "Whom should we listen to while exploring?" },
+            "options": [
+              { "hi": "मम्मी-पापा और बड़ों की", "en": "Parents and elders" },
+              { "hi": "किसी की नहीं", "en": "Nobody" },
+              { "hi": "अजनबियों की", "en": "Strangers" }
+            ],
+            "answer_index": 0
+          }
+        ]
+      }
+    }
+  }
+]

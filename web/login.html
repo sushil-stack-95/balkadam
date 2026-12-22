@@ -1,0 +1,127 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Login / Sign Up — BalKadam</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="./index.html">🌼 <span>BalKadam</span> Kids</a>
+      <nav class="nav-links">
+        <a href="./index.html">Home</a>
+        <a href="./admin.html">Admin Login</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container" style="max-width:480px;padding:40px 20px;">
+    <div class="card">
+      <div style="display:flex;gap:8px;margin-bottom:18px;">
+        <button class="btn btn-primary" style="flex:1;" id="tabLogin" type="button">Login</button>
+        <button class="btn btn-outline" style="flex:1;" id="tabSignup" type="button">Create Account</button>
+      </div>
+
+      <h2 id="formTitle" style="margin:0 0 6px;">Welcome Back, Parent!</h2>
+      <p class="muted" id="formSub" style="margin:0 0 18px;">Sign in with your email/phone and password (no SMS provider required).</p>
+
+      <div id="msg" class="msg"></div>
+
+      <form id="authForm">
+        <div class="field" id="nameField" style="display:none;">
+          <label for="displayName">Parent Name</label>
+          <input id="displayName" type="text" placeholder="e.g., Priya Sharma" />
+        </div>
+        <div class="field">
+          <label for="identifier">Email or Phone Number</label>
+          <input id="identifier" type="text" placeholder="parent@example.com or +919876543210" required />
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" type="password" placeholder="Min 6 characters" required minlength="6" />
+        </div>
+        <div class="field" id="consentField" style="display:none;">
+          <label style="display:flex;align-items:flex-start;gap:8px;font-weight:500;">
+            <input id="consent" type="checkbox" style="width:auto;margin-top:4px;" />
+            <span>I am a parent/guardian and give verifiable consent under India's DPDP Act 2023. I agree to the <a href="./privacy-policy.html" style="text-decoration:underline;">Privacy Policy</a>.</span>
+          </label>
+        </div>
+        <button class="btn btn-primary" style="width:100%;" id="submitBtn" type="submit">Login</button>
+      </form>
+
+      <p class="muted" style="margin-top:16px;text-align:center;">
+        Start with a <strong>7-Day Free Preview</strong> — no card or UPI mandate required.
+      </p>
+    </div>
+  </main>
+
+  <script src="./app.js"></script>
+  <script>
+    let mode = 'login';
+    const tabLogin = document.getElementById('tabLogin');
+    const tabSignup = document.getElementById('tabSignup');
+    const nameField = document.getElementById('nameField');
+    const consentField = document.getElementById('consentField');
+    const formTitle = document.getElementById('formTitle');
+    const formSub = document.getElementById('formSub');
+    const submitBtn = document.getElementById('submitBtn');
+    const msg = document.getElementById('msg');
+
+    function setMode(next) {
+      mode = next;
+      const isSignup = mode === 'signup';
+      tabLogin.className = `btn ${isSignup ? 'btn-outline' : 'btn-primary'}`;
+      tabSignup.className = `btn ${isSignup ? 'btn-primary' : 'btn-outline'}`;
+      nameField.style.display = isSignup ? 'block' : 'none';
+      consentField.style.display = isSignup ? 'block' : 'none';
+      formTitle.textContent = isSignup ? 'Start 7-Day Free Preview' : 'Welcome Back, Parent!';
+      formSub.textContent = isSignup
+        ? 'Create your family account. Minimal data stays on server; child progress stays on device.'
+        : 'Sign in with your email/phone and password.';
+      submitBtn.textContent = isSignup ? 'Create Free Account' : 'Login';
+      msg.className = 'msg';
+    }
+
+    tabLogin.onclick = () => setMode('login');
+    tabSignup.onclick = () => setMode('signup');
+
+    document.getElementById('authForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const identifier = document.getElementById('identifier').value.trim();
+      const password = document.getElementById('password').value;
+      try {
+        let data;
+        if (mode === 'login') {
+          data = await BS.api('/api/v1/auth/web/login', {
+            method: 'POST',
+            body: JSON.stringify({ identifier, password }),
+          });
+        } else {
+          const dpdpConsentAccepted = document.getElementById('consent').checked;
+          if (!dpdpConsentAccepted) {
+            return BS.showMsg(msg, 'Please accept parental consent to continue.', true);
+          }
+          const isEmail = identifier.includes('@');
+          data = await BS.api('/api/v1/auth/web/register', {
+            method: 'POST',
+            body: JSON.stringify({
+              email: isEmail ? identifier : undefined,
+              phone: isEmail ? undefined : identifier,
+              displayName: document.getElementById('displayName').value.trim() || undefined,
+              password,
+              dpdpConsentAccepted,
+            }),
+          });
+        }
+        BS.setSession(data);
+        const dest = data.user.role === 'parent' ? './dashboard.html' : './admin.html';
+        window.location.href = dest;
+      } catch (err) {
+        BS.showMsg(msg, err.message, true);
+      }
+    });
+  </script>
+</body>
+</html>
