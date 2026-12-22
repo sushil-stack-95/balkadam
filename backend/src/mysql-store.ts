@@ -26,6 +26,7 @@ export class MysqlRepository {
   private readonly pool: Pool;
 
   constructor(cfg: MysqlConfig) {
+    const isLocalHost = cfg.host === '127.0.0.1' || cfg.host === 'localhost';
     this.pool = mysql.createPool({
       host: cfg.host,
       port: cfg.port,
@@ -35,6 +36,8 @@ export class MysqlRepository {
       waitForConnections: true,
       connectionLimit: 10,
       timezone: 'Z',
+      // Local MySQL 8 uses caching_sha2_password without TLS on loopback
+      ...(isLocalHost ? { allowPublicKeyRetrieval: true } : {}),
     });
   }
 
