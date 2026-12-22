@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Login / Sign Up — BalKadam</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -28,6 +29,14 @@
       <p class="muted" id="formSub" style="margin:0 0 18px;">Sign in with your email/phone and password (no SMS provider required).</p>
 
       <div id="msg" class="msg"></div>
+
+      <div id="googleBox" style="display:none;margin-bottom:14px;">
+        <div id="googleBtn" style="display:flex;justify-content:center;"></div>
+        <p class="muted" style="text-align:center;margin:8px 0 12px;font-size:12px;">
+          New users: please confirm parental consent below first.
+        </p>
+        <div style="text-align:center;color:var(--muted);font-size:12px;margin-bottom:8px;">— OR —</div>
+      </div>
 
       <form id="authForm">
         <div class="field" id="nameField" style="display:none;">
@@ -122,6 +131,58 @@
         BS.showMsg(msg, err.message, true);
       }
     });
+
+    // Initialize Google Sign-In automatically when GOOGLE_CLIENT_ID is configured on backend
+    (async () => {
+      try {
+        const cfg = await BS.api('/api/v1/auth/config');
+        if (!cfg.googleEnabled || !cfg.googleClientId) return;
+        const box = document.getElementById('googleBox');
+        box.style.display = 'block';
+        const waitForGsi = () => {
+          if (!window.google?.accounts?.id) {
+            return setTimeout(waitForGsi, 200);
+          }
+          window.google.accounts.id.initialize({
+            client_id: cfg.googleClientId,
+            callback: async (response) => {
+              try {
+                const consentBox = document.getElementById('consent');
+                try {
+                  const data = await BS.api('/api/v1/auth/google', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                      idToken: response.credential,
+                      dpdpConsentAccepted: consentBox.checked,
+                    }),
+                  });
+                  BS.setSession(data);
+                  window.location.href = data.user.role === 'parent' ? './dashboard.html' : './admin.html';
+                } catch (err) {
+                  if (err.message.includes('DPDP')) {
+                    setMode('signup');
+                    BS.showMsg(msg, 'First time here? Please tick parental consent below, then tap Google Sign-In again.', true);
+                  } else {
+                    BS.showMsg(msg, err.message, true);
+                  }
+                }
+              } catch (err) {
+                BS.showMsg(msg, err.message, true);
+              }
+            },
+          });
+          window.google.accounts.id.renderButton(document.getElementById('googleBtn'), {
+            theme: 'outline',
+            size: 'large',
+            width: 320,
+            text: 'continue_with',
+          });
+        };
+        waitForGsi();
+      } catch {
+        // Silently hide if backend unreachable
+      }
+    })();
   </script>
 </body>
 </html>

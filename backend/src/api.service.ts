@@ -121,6 +121,79 @@ export class ApiService {
     };
   }
 
+  getPublicAuthConfig() {
+    return {
+      googleClientId: APP_CONFIG.googleClientId.trim() || null,
+      googleEnabled: Boolean(APP_CONFIG.googleClientId.trim()),
+      dpdpPolicyVersion: APP_CONFIG.dpdpPolicyVersion,
+    };
+  }
+
+  /** Verifies Google Identity Services ID token and logs in or registers parent */
+  async loginWithGoogle(input: {
+    idToken: string;
+    dpdpConsentAccepted?: boolean;
+    dpdpConsentVersion?: string;
+  }) {
+    const clientId = APP_CONFIG.googleClientId.trim();
+    if (!clientId) {
+      throw new BadRequestException('Google Sign-In is not configured yet (missing GOOGLE_CLIENT_ID).');
+    }
+    const token = input.idToken?.trim();
+    if (!token) {
+      throw new BadRequestException('Missing Google idToken.');
+    }
+
+    const res = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(token)}`,
+    );
+    if (!res.ok) {
+      throw new UnauthorizedException('Invalid Google Sign-In token.');
+    }
+    const claims = (await res.json()) as {
+      aud?: string;
+      email?: string;
+      email_verified?: string | boolean;
+      name?: string;
+      exp?: string;
+    };
+
+    if (claims.aud !== clientId) {
+      throw new UnauthorizedException('Google token audience mismatch.');
+    }
+    const verified = claims.email_verified === true || claims.email_verified === 'true';
+    const email = claims.email?.trim().toLowerCase();
+    if (!email || !verified) {
+      throw new UnauthorizedException('Google account email is not verified.');
+    }
+    if (claims.exp && Number(claims.exp) < Math.floor(Date.now() / 1000)) {
+      throw new UnauthorizedException('Google token has expired.');
+    }
+
+    // Existing account? Log in directly (preserves admin/parent role & entitlements)
+    const existing = [...this.store.users.values()].find(
+      (u) => u.status === 'active' && u.email?.toLowerCase() === email,
+    );
+    if (existing) {
+      const access = this.computeActiveAccess(existing);
+      return {
+        user: this.sanitizeUser(existing),
+        authToken: this.issueAuthToken(existing),
+        offlineToken: this.issueOfflineEntitlementToken(existing.id, access),
+        access,
+      };
+    }
+
+    // New parent signup -> requires DPDP Act 2023 parental consent
+    return this.registerParent({
+      email,
+      displayName: claims.name,
+      authProvider: 'google',
+      dpdpConsentAccepted: Boolean(input.dpdpConsentAccepted),
+      dpdpConsentVersion: input.dpdpConsentVersion,
+    });
+  }
+
   /** Web & Admin login with email/phone + password (works without SMS OTP provider) */
   loginWithPassword(identifierRaw: string, password: string) {
     const idClean = identifierRaw.trim().toLowerCase();

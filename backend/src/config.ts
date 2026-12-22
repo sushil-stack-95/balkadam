@@ -20,6 +20,8 @@ export const APP_CONFIG = {
     process.env.RAZORPAY_KEY_SECRET ?? 'dev_razorpay_key_secret',
   razorpayWebhookSecret:
     process.env.RAZORPAY_WEBHOOK_SECRET ?? 'dev_razorpay_webhook_secret',
+  // Google Sign-In (OAuth 2.0 Web Client ID from Google Cloud Console)
+  googleClientId: process.env.GOOGLE_CLIENT_ID ?? '',
   // OTP SMS Provider (e.g., MSG91 / 2Factor)
   smsProvider: process.env.SMS_PROVIDER ?? 'dev_log',
   smsApiKey: process.env.SMS_API_KEY ?? '',

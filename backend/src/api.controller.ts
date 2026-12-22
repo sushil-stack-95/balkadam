@@ -71,6 +71,24 @@ export class ApiController {
     });
   }
 
+  @Get('auth/config')
+  authConfig() {
+    return this.api.getPublicAuthConfig();
+  }
+
+  @Post('auth/google')
+  googleLogin(
+    @Body()
+    body: {
+      idToken: string;
+      dpdpConsentAccepted?: boolean;
+      dpdpConsentVersion?: string;
+    },
+  ) {
+    this.api.rateLimiter.check('google_login', 30, 60_000);
+    return this.api.loginWithGoogle(body);
+  }
+
   @Post('auth/web/register')
   webRegister(
     @Body()

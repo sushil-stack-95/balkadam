@@ -223,3 +223,55 @@ test('web password auth and RBAC enforcement for admin console', () => {
   assert.equal(redeemed.access.planCode, 'lifetime_regular');
   assert.ok(api.adminGetOverview(adminLogin.user).recentAuditLogs.length >= 2);
 });
+
+test('Google Sign-In verifies aud/email_verified and enforces DPDP consent for new users', async () => {
+  const { api } = setup();
+  const prevClientId = APP_CONFIG.googleClientId;
+  const prevFetch = globalThis.fetch;
+  APP_CONFIG.googleClientId = 'test-client-id.apps.googleusercontent.com';
+
+  try {
+    globalThis.fetch = async () => ({
+      ok: true,
+      json: async () => ({
+        aud: 'test-client-id.apps.googleusercontent.com',
+        email: 'googlemom@example.com',
+        email_verified: 'true',
+        name: 'Google Mom',
+        exp: String(Math.floor(Date.now() / 1000) + 3600),
+      }),
+    });
+
+    // Reject new user without consent
+    await assert.rejects(
+      () => api.loginWithGoogle({ idToken: 'valid.jwt.token', dpdpConsentAccepted: false }),
+      /DPDP Act 2023/,
+    );
+
+    // Succeed with consent
+    const created = await api.loginWithGoogle({ idToken: 'valid.jwt.token', dpdpConsentAccepted: true });
+    assert.equal(created.user.email, 'googlemom@example.com');
+    assert.equal(created.user.authProvider, 'google');
+
+    // Existing user can sign in again without re-passing consent
+    const again = await api.loginWithGoogle({ idToken: 'valid.jwt.token' });
+    assert.equal(again.user.id, created.user.id);
+
+    // Reject mismatched audience
+    globalThis.fetch = async () => ({
+      ok: true,
+      json: async () => ({
+        aud: 'wrong-client-id.apps.googleusercontent.com',
+        email: 'attacker@example.com',
+        email_verified: 'true',
+      }),
+    });
+    await assert.rejects(
+      () => api.loginWithGoogle({ idToken: 'bad.jwt.token', dpdpConsentAccepted: true }),
+      /audience mismatch/,
+    );
+  } finally {
+    APP_CONFIG.googleClientId = prevClientId;
+    globalThis.fetch = prevFetch;
+  }
+});
