@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import '../data/app_controller.dart';
 import '../models/models.dart';
 import '../widgets/parental_gate.dart';
@@ -44,6 +45,84 @@ class HabitsScreen extends StatelessWidget {
               ),
             ],
           ),
+        ),
+        const SizedBox(height: 12),
+        // 7-Day Sanskar Streak Visual Calendar + Champion Badge
+        Builder(
+          builder: (context) {
+            final days = c.last7DaysStatus;
+            final streak = c.currentStreakCount;
+            final isChampion = streak >= 7;
+            const labels = ['6d', '5d', '4d', '3d', '2d', 'Y', 'T'];
+            return Card(
+              color: isChampion ? const Color(0xFFFFF3C4) : Colors.white,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Text(isChampion ? '🏆' : '🔥', style: const TextStyle(fontSize: 22)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            isChampion
+                                ? '${c.activeProfile.nickname} is a 7-Day Sanskar Champion!'
+                                : (lang == AppLang.hi
+                                    ? '7-दिन संस्कार स्ट्रीक: $streak दिन'
+                                    : '7-Day Sanskar Streak: $streak day(s)'),
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                          ),
+                        ),
+                        if (streak > 0)
+                          IconButton(
+                            tooltip: 'Share Achievement (Parents)',
+                            icon: const Icon(Icons.share_outlined, size: 20),
+                            onPressed: () async {
+                              final ok = await showParentalGateDialog(
+                                context,
+                                reason: 'Share Achievement',
+                              );
+                              if (!ok) return;
+                              await SharePlus.instance.share(
+                                ShareParams(
+                                  text:
+                                      '🌟 ${c.activeProfile.nickname} earned ${c.stars} Golden Stars (${streak}-day Sanskar streak) on BalKadam! https://balkadam.vibears.in',
+                                ),
+                              );
+                            },
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: List.generate(7, (i) {
+                        final ok = days[i];
+                        return Column(
+                          children: [
+                            Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: ok ? WarmPalette.saffron : Colors.black12,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Center(
+                                child: Text(ok ? '⭐' : '·', style: const TextStyle(fontSize: 16)),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(labels[i], style: const TextStyle(fontSize: 10, color: WarmPalette.mutedInk)),
+                          ],
+                        );
+                      }),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
         ),
         const SizedBox(height: 14),
         for (final habit in c.habits) ...[

@@ -235,6 +235,11 @@ export class ApiController {
     return this.api.redeemGiftCode(user, body.code);
   }
 
+  @Post('waitlist/gift-box')
+  giftBoxWaitlist(@Body() body: { contact: string; city?: string }) {
+    return this.api.joinGiftBoxWaitlist(body.contact ?? '', body.city);
+  }
+
   @Delete('account')
   deleteAccount(@Headers('authorization') auth?: string) {
     const user = this.api.authenticateBearer(auth);

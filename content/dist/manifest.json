@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_at": "2026-12-22T20:28:56.212Z",
+  "generated_at": "2026-12-25T20:47:53.192Z",
   "packs": [
     {
       "pack_id": "mvp_mythology",
@@ -11,7 +11,7 @@
       "content_hash": "89d9b45186ae4e87a690fd6c47458341a93c4b3359723e33d891ac61227c8bb5",
       "json_size_bytes": 11722,
       "cdn_url": "https://cdn.balkadam.vibears.in/packs/mvp_mythology/1.0.0/pack.json",
-      "published_at": "2026-12-22T20:28:56.207Z"
+      "published_at": "2026-12-25T20:47:53.187Z"
     },
     {
       "pack_id": "mvp_nature",
@@ -22,7 +22,7 @@
       "content_hash": "8c198e09efe344b180c14546b1a950eba3ac54e6279a445256e4f36b40861713",
       "json_size_bytes": 34135,
       "cdn_url": "https://cdn.balkadam.vibears.in/packs/mvp_nature/1.0.0/pack.json",
-      "published_at": "2026-12-22T20:28:56.212Z"
+      "published_at": "2026-12-25T20:47:53.191Z"
     }
   ],
   "default_habits_hash": "cee6863dc71d5b4ca1e6b50a78340197e9fad6804b092bdf1981a3b682fbb873",

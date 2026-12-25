@@ -9,8 +9,10 @@ class DeviceSnapshot {
     this.starsByProfile = const {},
     this.itemsLearnedByProfile = const {},
     this.gamesPlayedByProfile = const {},
+    this.streakDaysByProfile = const {},
     this.customHabits = const [],
     this.eyeProtectionWarmMode = false,
+    this.soundMuted = false,
     this.activePlanCode = 'trial_7d',
     this.isTrialActive = true,
     this.maxChildProfiles = 3,
@@ -23,8 +25,10 @@ class DeviceSnapshot {
   final Map<String, int> starsByProfile;
   final Map<String, Set<String>> itemsLearnedByProfile;
   final Map<String, int> gamesPlayedByProfile;
+  final Map<String, Set<String>> streakDaysByProfile;
   final List<HabitTemplate> customHabits;
   final bool eyeProtectionWarmMode;
+  final bool soundMuted;
   final String activePlanCode;
   final bool isTrialActive;
   final int maxChildProfiles;
@@ -81,8 +85,10 @@ class LocalStorageService {
         starsByProfile: decodeInts('starsByProfile'),
         itemsLearnedByProfile: decodeStringSets('itemsLearnedByProfile'),
         gamesPlayedByProfile: decodeInts('gamesPlayedByProfile'),
+        streakDaysByProfile: decodeStringSets('streakDaysByProfile'),
         customHabits: customHabits,
         eyeProtectionWarmMode: map['eyeProtectionWarmMode'] == true,
+        soundMuted: map['soundMuted'] == true,
         activePlanCode: (map['activePlanCode'] ?? 'trial_7d') as String,
         isTrialActive: map['isTrialActive'] != false,
         maxChildProfiles: ((map['maxChildProfiles'] ?? 3) as num).toInt(),
@@ -113,6 +119,8 @@ class LocalStorageService {
       'itemsLearnedByProfile': s.itemsLearnedByProfile
           .map((k, v) => MapEntry(k, v.toList())),
       'gamesPlayedByProfile': s.gamesPlayedByProfile,
+      'streakDaysByProfile': s.streakDaysByProfile
+          .map((k, v) => MapEntry(k, v.toList())),
       'customHabits': s.customHabits
           .map((h) => {
                 'id': h.id,
@@ -124,6 +132,7 @@ class LocalStorageService {
               })
           .toList(),
       'eyeProtectionWarmMode': s.eyeProtectionWarmMode,
+      'soundMuted': s.soundMuted,
       'activePlanCode': s.activePlanCode,
       'isTrialActive': s.isTrialActive,
       'maxChildProfiles': s.maxChildProfiles,

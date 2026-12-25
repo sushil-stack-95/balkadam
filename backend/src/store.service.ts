@@ -29,6 +29,7 @@ export class StoreService implements OnModuleInit, OnModuleDestroy {
   readonly payments = new Map<string, PaymentRecord>();
   readonly entitlements = new Map<string, EntitlementRecord>();
   readonly giftCodes = new Map<string, GiftCodeRecord>();
+  readonly giftBoxWaitlist = new Map<string, { contact: string; city: string | null; createdAt: string }>();
   readonly auditLogs: AuditLogRecord[] = [];
   readonly processedWebhookIds = new Set<string>();
   pricingPlans: PricingPlanRecord[];

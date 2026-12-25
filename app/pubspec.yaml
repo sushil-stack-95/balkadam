@@ -1,4 +1,4 @@
-﻿name: bharat_sanskar_kids
+name: bharat_sanskar_kids
 description: "BalKadam — Kids Learning & Sanskar (1-6 Saal) — Offline-first, ad-free, Razorpay + UPI."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
@@ -37,6 +37,9 @@ dependencies:
   cupertino_icons: ^1.0.8
   http: ^1.7.0
   shared_preferences: ^2.5.6
+  audioplayers: ^6.8.1
+  path_provider: ^2.1.7
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:
@@ -61,7 +64,9 @@ flutter:
   uses-material-design: true
   assets:
     - assets/content/
+    - assets/audio/
     - assets/images/mythology/
+    - assets/images/nature/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

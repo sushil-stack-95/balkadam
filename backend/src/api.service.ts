@@ -600,6 +600,13 @@ export class ApiService {
     const paidOrders = orders.filter((o) => o.status === 'paid');
     const grossRevenueInr = paidOrders.reduce((s, o) => s + o.netPayablePaise, 0) / 100;
     const paidUsers = new Set(paidOrders.map((o) => o.userId)).size;
+    const totalParents = users.filter((u) => u.role === 'parent').length;
+    const trialToPaidPct =
+      totalParents > 0 ? Math.round((paidUsers / totalParents) * 1000) / 10 : 0;
+    const planBreakdown: Record<string, number> = {};
+    for (const o of paidOrders) {
+      planBreakdown[o.planCode] = (planBreakdown[o.planCode] ?? 0) + 1;
+    }
     const trialUsers = users.filter(
       (u) => u.role === 'parent' && Date.now() <= new Date(u.trialEndsAt).getTime(),
     ).length;
@@ -608,9 +615,12 @@ export class ApiService {
       actorRole: actor.role,
       kpis: {
         totalActiveUsers: users.length,
-        totalParentUsers: users.filter((u) => u.role === 'parent').length,
+        totalParentUsers: totalParents,
         paidUsers,
         trialUsers,
+        trialToPaidPct,
+        planBreakdown,
+        giftBoxWaitlistCount: this.store.giftBoxWaitlist.size,
         totalPaidOrders: paidOrders.length,
         grossRevenueInr,
         unusedGiftCodes: [...this.store.giftCodes.values()].filter((g) => g.status === 'unused')
@@ -618,6 +628,25 @@ export class ApiService {
         totalContentPacks: this.store.packManifests.length,
       },
       recentAuditLogs: this.store.auditLogs.slice(0, 15),
+    };
+  }
+
+  joinGiftBoxWaitlist(contactRaw: string, cityRaw?: string) {
+    const contact = contactRaw.trim().toLowerCase();
+    if (!contact || contact.length < 5) {
+      throw new BadRequestException('Please enter a valid email or phone number.');
+    }
+    this.rateLimiter.check(`waitlist:${contact}`, 5, 60_000);
+    const entry = {
+      contact,
+      city: cityRaw?.trim() || null,
+      createdAt: new Date().toISOString(),
+    };
+    this.store.giftBoxWaitlist.set(contact, entry);
+    return {
+      joined: true,
+      waitlistCount: this.store.giftBoxWaitlist.size,
+      message: 'Added to BalKadam Gift Box pre-order waitlist!',
     };
   }
 

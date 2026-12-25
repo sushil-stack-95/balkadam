@@ -1,10 +1,13 @@
+import 'dart:io';
 import 'dart:math';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import '../data/app_controller.dart';
+import '../data/audio_service.dart';
 import '../models/models.dart';
 import '../widgets/parental_gate.dart';
 import '../widgets/warm_theme.dart';
@@ -15,12 +18,14 @@ class SavedArtwork {
     required this.id,
     required this.title,
     required this.pngBytes,
+    required this.filePath,
     required this.createdAt,
   });
 
   final String id;
   final String title;
   final Uint8List pngBytes;
+  final String? filePath;
   final DateTime createdAt;
 }
 
@@ -35,14 +40,70 @@ class ArtScreen extends StatefulWidget {
 class _ArtScreenState extends State<ArtScreen> {
   final List<SavedArtwork> _gallery = [];
 
-  void _addSaved(String title, Uint8List bytes) {
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedFromDisk();
+  }
+
+  Future<Directory?> _galleryDir() async {
+    try {
+      final docs = await getApplicationDocumentsDirectory();
+      final dir = Directory('${docs.path}/balkadam_art_gallery');
+      if (!await dir.exists()) await dir.create(recursive: true);
+      return dir;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _loadSavedFromDisk() async {
+    final dir = await _galleryDir();
+    if (dir == null) return;
+    final files = dir
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.png'))
+        .toList()
+      ..sort((a, b) => b.path.compareTo(a.path));
+
+    final loaded = <SavedArtwork>[];
+    for (final f in files.take(20)) {
+      final name = f.uri.pathSegments.last.replaceAll('.png', '');
+      final parts = name.split('__');
+      loaded.add(
+        SavedArtwork(
+          id: parts.first,
+          title: parts.length > 1 ? parts[1].replaceAll('_', ' ') : 'BalKadam Art',
+          pngBytes: await f.readAsBytes(),
+          filePath: f.path,
+          createdAt: f.lastModifiedSync(),
+        ),
+      );
+    }
+    if (mounted) setState(() => _gallery..clear()..addAll(loaded));
+  }
+
+  Future<void> _addSaved(String title, Uint8List bytes) async {
+    final id = DateTime.now().millisecondsSinceEpoch.toString();
+    String? savedPath;
+    final dir = await _galleryDir();
+    if (dir != null) {
+      final safeTitle = title.replaceAll(RegExp(r'[^a-zA-Z0-9]+'), '_');
+      final file = File('${dir.path}/${id}__$safeTitle.png');
+      await file.writeAsBytes(bytes, flush: true);
+      savedPath = file.path;
+    }
+    AudioService.instance.playShabash();
+    if (!mounted) return;
     setState(() {
       _gallery.insert(
         0,
         SavedArtwork(
-          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          id: id,
           title: title,
           pngBytes: bytes,
+          filePath: savedPath,
           createdAt: DateTime.now(),
         ),
       );
@@ -53,11 +114,48 @@ class _ArtScreenState extends State<ArtScreen> {
       SnackBar(
         content: Text(
           widget.controller.lang == AppLang.hi
-              ? '✨ आपकी कला गैलरी में सेव हो गई! (+2 ⭐)'
-              : '✨ Saved to BalKadam Art Gallery! (+2 ⭐)',
+              ? '✨ आपकी कला फ़ोन गैलरी में सेव हो गई! (+2 ⭐)'
+              : '✨ Saved permanently on device! (+2 ⭐)',
         ),
       ),
     );
+  }
+
+  Future<void> _shareArtwork(SavedArtwork art) async {
+    final ok = await showParentalGateDialog(
+      context,
+      reason: 'Share Artwork with Family',
+    );
+    if (!ok || !mounted) return;
+    try {
+      String? path = art.filePath;
+      if (path == null) {
+        final tmp = await getTemporaryDirectory();
+        final f = File('${tmp.path}/balkadam_${art.id}.png');
+        await f.writeAsBytes(art.pngBytes);
+        path = f.path;
+      }
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(path)],
+          text: 'Made with BalKadam (Ad-Free Indian Kids App) — https://balkadam.vibears.in 🌼',
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Share ready on Android/iOS devices!')),
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteArtwork(SavedArtwork art) async {
+    if (art.filePath != null) {
+      final f = File(art.filePath!);
+      if (await f.exists()) await f.delete();
+    }
+    if (mounted) setState(() => _gallery.removeWhere((a) => a.id == art.id));
   }
 
   @override
@@ -185,21 +283,18 @@ class _ArtScreenState extends State<ArtScreen> {
                             iconSize: 18,
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
+                            tooltip: 'Delete',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () => _deleteArtwork(art),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            iconSize: 18,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
                             tooltip: 'Share (Parents)',
                             icon: const Icon(Icons.share_outlined),
-                            onPressed: () async {
-                              final ok = await showParentalGateDialog(
-                                context,
-                                reason: 'Share Artwork with Family',
-                              );
-                              if (ok && context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Ready to share with Dadi-Nani on WhatsApp! ("Made with BalKadam")'),
-                                  ),
-                                );
-                              }
-                            },
+                            onPressed: () => _shareArtwork(art),
                           ),
                         ],
                       ),
@@ -302,9 +397,13 @@ class _GlowRangoliPage extends StatefulWidget {
 class _GlowRangoliPageState extends State<_GlowRangoliPage> {
   final GlobalKey _boundaryKey = GlobalKey();
   final List<_GlowStroke> _strokes = [];
+  final List<({Offset pos, String emoji})> _stickers = [];
   Color _color = const Color(0xFFFFC857);
   double _width = 6.0;
   int _symmetry = 8;
+  String? _activeSticker;
+
+  static const _stickerPack = ['🪔', '🪷', '⭐', '🦚', '🐘', '🥭', '🙏', '🌸', '✨', '🌙', '💖', '🎀'];
 
   static const _palette = [
     Color(0xFFFFC857), // Gold
@@ -344,12 +443,17 @@ class _GlowRangoliPageState extends State<_GlowRangoliPage> {
           IconButton(
             tooltip: 'Clear',
             icon: const Icon(Icons.delete_outline),
-            onPressed: _strokes.isEmpty ? null : () => setState(_strokes.clear),
+            onPressed: (_strokes.isEmpty && _stickers.isEmpty)
+                ? null
+                : () => setState(() {
+                      _strokes.clear();
+                      _stickers.clear();
+                    }),
           ),
           IconButton(
             tooltip: 'Save to Gallery',
             icon: const Icon(Icons.save_alt),
-            onPressed: _strokes.isEmpty ? null : _savePng,
+            onPressed: (_strokes.isEmpty && _stickers.isEmpty) ? null : _savePng,
           ),
         ],
       ),
@@ -365,7 +469,7 @@ class _GlowRangoliPageState extends State<_GlowRangoliPage> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: ChoiceChip(
-                      label: Text(sym == 1 ? 'Free' : '${sym}× Rangoli'),
+                      label: Text(sym == 1 ? 'Free' : '$sym× Rangoli'),
                       selected: _symmetry == sym,
                       onSelected: (_) => setState(() => _symmetry = sym),
                     ),
@@ -393,37 +497,60 @@ class _GlowRangoliPageState extends State<_GlowRangoliPage> {
                 child: RepaintBoundary(
                   key: _boundaryKey,
                   child: GestureDetector(
-                    onPanStart: (d) {
-                      HapticFeedback.selectionClick();
-                      setState(() {
-                        final s = _GlowStroke(
-                          color: _color,
-                          width: _width,
-                          symmetry: _symmetry,
-                        )..points.add(d.localPosition);
-                        _strokes.add(s);
-                      });
-                    },
-                    onPanUpdate: (d) {
-                      setState(() => _strokes.last.points.add(d.localPosition));
-                    },
+                    onTapDown: _activeSticker != null
+                        ? (d) {
+                            HapticFeedback.lightImpact();
+                            AudioService.instance.playStarChime();
+                            setState(() => _stickers.add((pos: d.localPosition, emoji: _activeSticker!)));
+                          }
+                        : null,
+                    onPanStart: _activeSticker != null
+                        ? null
+                        : (d) {
+                            HapticFeedback.selectionClick();
+                            setState(() {
+                              final s = _GlowStroke(
+                                color: _color,
+                                width: _width,
+                                symmetry: _symmetry,
+                              )..points.add(d.localPosition);
+                              _strokes.add(s);
+                            });
+                          },
+                    onPanUpdate: _activeSticker != null
+                        ? null
+                        : (d) {
+                            setState(() => _strokes.last.points.add(d.localPosition));
+                          },
                     child: Container(
                       width: double.infinity,
                       height: double.infinity,
                       color: const Color(0xFF0E0B20),
-                      child: CustomPaint(
-                        painter: _GlowRangoliPainter(_strokes),
-                        child: _strokes.isEmpty
-                            ? Center(
-                                child: Text(
-                                  widget.lang == AppLang.hi
-                                      ? 'अपनी उंगली घुमाकर जादुई रंगोली बनाएं! ✨'
-                                      : 'Draw with your finger for magic Rangoli! ✨',
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(color: Colors.white54, fontSize: 16),
-                                ),
-                              )
-                            : null,
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: CustomPaint(
+                              painter: _GlowRangoliPainter(_strokes),
+                              child: (_strokes.isEmpty && _stickers.isEmpty)
+                                  ? Center(
+                                      child: Text(
+                                        widget.lang == AppLang.hi
+                                            ? 'अपनी उंगली घुमाकर जादुई रंगोली बनाएं! ✨'
+                                            : 'Draw with your finger or stamp stickers! ✨',
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(color: Colors.white54, fontSize: 16),
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                          ),
+                          for (final st in _stickers)
+                            Positioned(
+                              left: st.pos.dx - 20,
+                              top: st.pos.dy - 20,
+                              child: Text(st.emoji, style: const TextStyle(fontSize: 36)),
+                            ),
+                        ],
                       ),
                     ),
                   ),
@@ -431,17 +558,46 @@ class _GlowRangoliPageState extends State<_GlowRangoliPage> {
               ),
             ),
           ),
-          // Color palette bar
+          // Color & Sticker palette bar
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    label: const Text('Brush'),
+                    selected: _activeSticker == null,
+                    onSelected: (_) => setState(() => _activeSticker = null),
+                  ),
+                ),
+                for (final e in _stickerPack)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: ChoiceChip(
+                      label: Text(e, style: const TextStyle(fontSize: 18)),
+                      selected: _activeSticker == e,
+                      onSelected: (_) => setState(() => _activeSticker = e),
+                    ),
+                  ),
+              ],
+            ),
+          ),
           Container(
-            height: 76,
-            padding: const EdgeInsets.symmetric(vertical: 12),
+            height: 68,
+            padding: const EdgeInsets.symmetric(vertical: 10),
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 14),
               children: _palette.map((col) {
-                final selected = _color == col;
+                final selected = _activeSticker == null && _color == col;
                 return GestureDetector(
-                  onTap: () => setState(() => _color = col),
+                  onTap: () => setState(() {
+                    _activeSticker = null;
+                    _color = col;
+                  }),
                   child: Container(
                     width: selected ? 50 : 42,
                     height: selected ? 50 : 42,

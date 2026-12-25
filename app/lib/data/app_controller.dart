@@ -1,6 +1,7 @@
 ﻿import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../models/models.dart';
+import 'audio_service.dart';
 import 'local_storage_service.dart';
 
 /// Holds app state with Hybrid Data Architecture:
@@ -44,8 +45,10 @@ class AppController extends ChangeNotifier {
   final Map<String, int> _starsByProfile = {};
   final Map<String, Set<String>> _itemsLearnedByProfile = {};
   final Map<String, int> _gamesPlayedByProfile = {};
+  final Map<String, Set<String>> _streakDaysByProfile = {};
   final List<HabitTemplate> _customHabits = [];
   bool eyeProtectionWarmMode = false;
+  bool soundMuted = false;
   int? bedtimeMinutesLeft;
   bool bedtimeExpired = false;
   Timer? _bedtimeTimer;
@@ -71,11 +74,16 @@ class AppController extends ChangeNotifier {
     _gamesPlayedByProfile
       ..clear()
       ..addAll(snap.gamesPlayedByProfile);
+    _streakDaysByProfile
+      ..clear()
+      ..addAll(snap.streakDaysByProfile);
     _customHabits
       ..clear()
       ..addAll(snap.customHabits);
     habits.addAll(snap.customHabits);
     eyeProtectionWarmMode = snap.eyeProtectionWarmMode;
+    soundMuted = snap.soundMuted;
+    AudioService.instance.muted = soundMuted;
     activePlanCode = snap.activePlanCode;
     isTrialActive = snap.isTrialActive;
     maxChildProfiles = snap.maxChildProfiles;
@@ -95,8 +103,10 @@ class AppController extends ChangeNotifier {
           starsByProfile: _starsByProfile,
           itemsLearnedByProfile: _itemsLearnedByProfile,
           gamesPlayedByProfile: _gamesPlayedByProfile,
+          streakDaysByProfile: _streakDaysByProfile,
           customHabits: _customHabits,
           eyeProtectionWarmMode: eyeProtectionWarmMode,
+          soundMuted: soundMuted,
           activePlanCode: activePlanCode,
           isTrialActive: isTrialActive,
           maxChildProfiles: maxChildProfiles,
@@ -121,6 +131,40 @@ class AppController extends ChangeNotifier {
   int get itemsLearnedCount =>
       (_itemsLearnedByProfile[activeProfile.id] ?? <String>{}).length;
   int get gamesPlayedCount => _gamesPlayedByProfile[activeProfile.id] ?? 0;
+
+  Set<String> get streakDays =>
+      _streakDaysByProfile.putIfAbsent(activeProfile.id, () => <String>{});
+
+  String _dateKey(DateTime dt) =>
+      '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+
+  /// Last 7 days booleans [6 days ago ... today] for the visual streak row.
+  List<bool> get last7DaysStatus {
+    final now = DateTime.now();
+    final days = streakDays;
+    return List.generate(7, (idx) {
+      final d = now.subtract(Duration(days: 6 - idx));
+      return days.contains(_dateKey(d));
+    });
+  }
+
+  int get currentStreakCount {
+    final days = streakDays;
+    var count = 0;
+    var cursor = DateTime.now();
+    while (days.contains(_dateKey(cursor))) {
+      count++;
+      cursor = cursor.subtract(const Duration(days: 1));
+    }
+    return count;
+  }
+
+  void toggleMute() {
+    soundMuted = !soundMuted;
+    AudioService.instance.muted = soundMuted;
+    _persist();
+    notifyListeners();
+  }
 
   static const List<PricingPlanUi> mainPaywallPlans = [
     PricingPlanUi(
@@ -231,6 +275,8 @@ class AppController extends ChangeNotifier {
     final set = completedHabits;
     if (set.add(habitId)) {
       _starsByProfile[activeProfile.id] = stars + 1;
+      streakDays.add(_dateKey(DateTime.now()));
+      unawaited(AudioService.instance.playStarChime());
       _persist();
       notifyListeners();
     }

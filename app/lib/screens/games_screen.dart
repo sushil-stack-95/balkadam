@@ -2,8 +2,10 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../data/app_controller.dart';
+import '../data/audio_service.dart';
 import '../models/models.dart';
 import '../widgets/warm_theme.dart';
+import 'solar_system_screen.dart';
 
 class GamesScreen extends StatelessWidget {
   const GamesScreen({super.key, required this.controller});
@@ -48,6 +50,13 @@ class GamesScreen extends StatelessWidget {
         color: const Color(0xFFEDE7F6),
         builder: () => _VisualMathGame(onCorrect: controller.recordGameCompleted),
       ),
+      (
+        title: lang == AppLang.hi ? 'सौरमंडल और दिन-रात' : 'Solar System & Day/Night',
+        zone: '3–6 • Science',
+        emoji: '🪐',
+        color: const Color(0xFFE3F2FD),
+        builder: () => SolarSystemScreen(lang: lang),
+      ),
     ];
 
     return LayoutBuilder(
@@ -72,10 +81,14 @@ class GamesScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(22),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => Scaffold(
-                    appBar: AppBar(title: Text(g.title)),
-                    body: g.builder(),
-                  ),
+                  builder: (_) {
+                    final screen = g.builder();
+                    if (screen is SolarSystemScreen) return screen;
+                    return Scaffold(
+                      appBar: AppBar(title: Text(g.title)),
+                      body: screen,
+                    );
+                  },
                 ),
               ),
               child: Container(
@@ -162,10 +175,14 @@ class _BubblePopGameState extends State<_BubblePopGame> {
 
   void _pop(int id) {
     HapticFeedback.selectionClick();
+    AudioService.instance.playBubblePop();
     setState(() {
       _bubbles.removeWhere((b) => b.id == id);
       _popped++;
-      if (_popped % 5 == 0) widget.onComplete();
+      if (_popped % 5 == 0) {
+        AudioService.instance.playStarChime();
+        widget.onComplete();
+      }
     });
   }
 
@@ -221,13 +238,13 @@ class _XylophoneGame extends StatefulWidget {
 
 class _XylophoneGameState extends State<_XylophoneGame> {
   static const _notes = [
-    ('सा (Sa)', Color(0xFFE57373)),
-    ('रे (Re)', Color(0xFFFFB74D)),
-    ('ग (Ga)', Color(0xFFFFF176)),
-    ('म (Ma)', Color(0xFF81C784)),
-    ('प (Pa)', Color(0xFF4FC3F7)),
-    ('ध (Dha)', Color(0xFF7986CB)),
-    ('नि (Ni)', Color(0xFFBA68C8)),
+    ('सा (Sa)', 'sa', Color(0xFFE57373)),
+    ('रे (Re)', 're', Color(0xFFFFB74D)),
+    ('ग (Ga)', 'ga', Color(0xFFFFF176)),
+    ('म (Ma)', 'ma', Color(0xFF81C784)),
+    ('प (Pa)', 'pa', Color(0xFF4FC3F7)),
+    ('ध (Dha)', 'dha', Color(0xFF7986CB)),
+    ('नि (Ni)', 'ni', Color(0xFFBA68C8)),
   ];
   String _active = 'Tap any bar to play!';
 
@@ -251,12 +268,13 @@ class _XylophoneGameState extends State<_XylophoneGame> {
                         borderRadius: BorderRadius.circular(20),
                         onTap: () {
                           HapticFeedback.lightImpact();
+                          AudioService.instance.playSargamNote(_notes[i].$2);
                           widget.onPlayNote();
                           setState(() => _active = '♪ ${_notes[i].$1}');
                         },
                         child: Container(
                           decoration: BoxDecoration(
-                            color: _notes[i].$2,
+                            color: _notes[i].$3,
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Center(
@@ -322,7 +340,12 @@ class _ShapeMatchGameState extends State<_ShapeMatchGame> {
                   if (d.data == s.$1) {
                     HapticFeedback.mediumImpact();
                     setState(() => _matched.add(s.$1));
-                    if (_matched.length == _shapes.length) widget.onWin();
+                    if (_matched.length == _shapes.length) {
+                      AudioService.instance.playShabash();
+                      widget.onWin();
+                    } else {
+                      AudioService.instance.playStarChime();
+                    }
                   }
                 },
                 builder: (_, _, _) => Container(
@@ -421,7 +444,12 @@ class _MemoryMatchGameState extends State<_MemoryMatchGame> {
         _matched.addAll([first, idx]);
         _revealed.clear();
       });
-      if (_matched.length == _cards.length) widget.onWin();
+      if (_matched.length == _cards.length) {
+        AudioService.instance.playShabash();
+        widget.onWin();
+      } else {
+        AudioService.instance.playStarChime();
+      }
     } else {
       Future.delayed(const Duration(milliseconds: 650), () {
         if (mounted) setState(() => _revealed.clear());
@@ -542,6 +570,7 @@ class _VisualMathGameState extends State<_VisualMathGame> {
               return ElevatedButton(
                 onPressed: () {
                   if (opt == _a + _b) {
+                    AudioService.instance.playShabash();
                     widget.onCorrect();
                     setState(() => _feedback = '🌟 Correct! Great job!');
                     Future.delayed(const Duration(milliseconds: 700), () {

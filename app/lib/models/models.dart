@@ -105,6 +105,16 @@ class ContentItem {
         return 'assets/images/mythology/bal_krishna.jpg';
       case 'myth_bal_hanuman':
         return 'assets/images/mythology/bal_hanuman.jpg';
+      case 'fruit_mango':
+        return 'assets/images/nature/mango.jpg';
+      case 'fruit_apple':
+        return 'assets/images/nature/apple.jpg';
+      case 'fruit_banana':
+        return 'assets/images/nature/banana.jpg';
+      case 'animal_elephant':
+        return 'assets/images/nature/elephant.jpg';
+      case 'animal_dog':
+        return 'assets/images/nature/dog.jpg';
       default:
         return null;
     }

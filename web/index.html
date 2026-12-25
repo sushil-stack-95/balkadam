@@ -91,10 +91,15 @@
 
     <section id="giftbox">
       <div class="card" style="background:linear-gradient(120deg,#fff3db,#ffe8c2);display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;">
-        <div style="max-width:620px;">
+        <div style="max-width:560px;">
           <span class="pill pill-orange">🎁 External Store • Coming Soon</span>
           <h2 style="margin:10px 0 6px;">Gift a BalKadam Box (₹1,299 Launch)</h2>
           <p class="muted" style="font-size:15px;">Magnetic Daily Habit Chart + Laminated Flashcards + Stickers + Wooden Family Game + <strong>1-Year Annual Family Pass Code</strong>. Perfect for birthdays, mundan, and Diwali!</p>
+          <form id="waitlistForm" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+            <input id="wlContact" type="text" placeholder="Email or WhatsApp number" required style="flex:1;min-width:200px;padding:10px;border-radius:10px;border:1.5px solid #dfd3c0;" />
+            <button class="btn btn-primary btn-sm" type="submit">Join Waitlist</button>
+          </form>
+          <div id="wlMsg" class="msg" style="margin-top:8px;"></div>
         </div>
         <a class="btn btn-secondary" href="./dashboard.html#gift">Have a Gift Code? Redeem →</a>
       </div>
@@ -152,6 +157,20 @@
         grid.innerHTML = `<div class="card"><p class="muted">Could not load live plans: ${BS.esc(err.message)}</p></div>`;
       }
     })();
+    document.getElementById('waitlistForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const wlMsg = document.getElementById('wlMsg');
+      try {
+        const res = await BS.api('/api/v1/waitlist/gift-box', {
+          method: 'POST',
+          body: JSON.stringify({ contact: document.getElementById('wlContact').value }),
+        });
+        BS.showMsg(wlMsg, `🎉 ${res.message} (#${res.waitlistCount} on list!)`);
+        document.getElementById('wlContact').value = '';
+      } catch (err) {
+        BS.showMsg(wlMsg, err.message, true);
+      }
+    });
   </script>
 </body>
 </html>

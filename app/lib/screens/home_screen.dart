@@ -46,20 +46,52 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Scaffold(
               appBar: AppBar(
-                title: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${c.activeProfile.avatarEmoji} ${c.activeProfile.nickname} • ${c.zone.label}',
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                title: PopupMenuButton<int>(
+                  tooltip: 'Switch Child Profile',
+                  onSelected: c.selectProfile,
+                  itemBuilder: (_) => List.generate(
+                    c.profiles.length,
+                    (i) => PopupMenuItem<int>(
+                      value: i,
+                      child: Row(
+                        children: [
+                          Text(c.profiles[i].avatarEmoji, style: const TextStyle(fontSize: 20)),
+                          const SizedBox(width: 8),
+                          Text('${c.profiles[i].nickname} (${c.profiles[i].ageZone.label})'),
+                          if (i == c.activeProfileIndex) ...[
+                            const Spacer(),
+                            const Icon(Icons.check, size: 16),
+                          ],
+                        ],
+                      ),
                     ),
-                    Text(
-                      '${c.zone.subtitle} • ⭐ ${c.stars}',
-                      style: const TextStyle(fontSize: 12, color: WarmPalette.mutedInk),
-                    ),
-                  ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${c.activeProfile.avatarEmoji} ${c.activeProfile.nickname} • ${c.zone.label}',
+                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                          ),
+                          if (c.profiles.length > 1) const Icon(Icons.arrow_drop_down, size: 18),
+                        ],
+                      ),
+                      Text(
+                        '${c.zone.subtitle} • ⭐ ${c.stars}',
+                        style: const TextStyle(fontSize: 12, color: WarmPalette.mutedInk),
+                      ),
+                    ],
+                  ),
                 ),
                 actions: [
+                  IconButton(
+                    tooltip: c.soundMuted ? 'Unmute Sound' : 'Mute Sound',
+                    icon: Icon(c.soundMuted ? Icons.volume_off : Icons.volume_up),
+                    onPressed: c.toggleMute,
+                  ),
                   TextButton(
                     onPressed: c.toggleLanguage,
                     child: Text(
@@ -124,43 +156,88 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Container(color: const Color(0x28FF9E2C)),
               ),
             if (c.bedtimeExpired)
-              Container(
-                color: Colors.black.withValues(alpha: 0.9),
-                alignment: Alignment.center,
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('🌙😴', style: TextStyle(fontSize: 68)),
-                    const SizedBox(height: 16),
-                    Text(
-                      c.lang == AppLang.hi
-                          ? 'छोटू को नींद आ गई! शुभ रात्रि!'
-                          : 'Time to sleep! Good Night!',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 26,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    ElevatedButton(
-                      onPressed: () async {
-                        final ok = await showParentalGateDialog(
-                          context,
-                          reason: 'Dismiss Bedtime Lock',
-                        );
-                        if (ok) c.clearBedtimeTimer();
-                      },
-                      child: const Text('Parent Unlock'),
-                    ),
-                  ],
-                ),
+              _BedtimeBreathingOverlay(
+                lang: c.lang,
+                onParentUnlock: () async {
+                  final ok = await showParentalGateDialog(
+                    context,
+                    reason: 'Dismiss Bedtime Lock',
+                  );
+                  if (ok) c.clearBedtimeTimer();
+                },
               ),
           ],
         );
       },
+    );
+  }
+}
+
+/// Calm animated breathing cloud overlay to help toddlers wind down gently at bedtime.
+class _BedtimeBreathingOverlay extends StatefulWidget {
+  const _BedtimeBreathingOverlay({required this.lang, required this.onParentUnlock});
+  final AppLang lang;
+  final VoidCallback onParentUnlock;
+
+  @override
+  State<_BedtimeBreathingOverlay> createState() => _BedtimeBreathingOverlayState();
+}
+
+class _BedtimeBreathingOverlayState extends State<_BedtimeBreathingOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ac = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 4),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _ac.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: const Color(0xF00E0B20),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedBuilder(
+            animation: _ac,
+            builder: (_, _) {
+              final scale = 0.85 + (_ac.value * 0.35);
+              return Transform.scale(
+                scale: scale,
+                child: Container(
+                  width: 140,
+                  height: 140,
+                  decoration: BoxDecoration(
+                    color: Colors.amber.withValues(alpha: 0.18),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Center(child: Text('🌙', style: TextStyle(fontSize: 64))),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 18),
+          Text(
+            widget.lang == AppLang.hi
+                ? 'धीरे-धीरे सांस लें… छोटू को नींद आ गई! शुभ रात्रि!'
+                : 'Breathe gently… Time to sleep! Good Night!',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 24),
+          ElevatedButton(
+            onPressed: widget.onParentUnlock,
+            child: const Text('Parent Unlock'),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -130,10 +130,11 @@
             <h2 style="margin-top:0;">Overview KPIs</h2>
             <div class="grid-4" style="margin-bottom:20px;">
               <div class="card"><div class="muted">Active Users</div><div class="kpi-val">${k.totalActiveUsers}</div></div>
-              <div class="card"><div class="muted">Paid Users</div><div class="kpi-val">${k.paidUsers}</div></div>
+              <div class="card"><div class="muted">Trial → Paid %</div><div class="kpi-val">${k.trialToPaidPct}%</div></div>
               <div class="card"><div class="muted">Gross Revenue</div><div class="kpi-val">₹${k.grossRevenueInr.toFixed(0)}</div></div>
-              <div class="card"><div class="muted">Unused Gift Codes</div><div class="kpi-val">${k.unusedGiftCodes}</div></div>
+              <div class="card"><div class="muted">Gift Box Waitlist</div><div class="kpi-val">${k.giftBoxWaitlistCount}</div></div>
             </div>
+            <p class="muted" style="margin-bottom:16px;"><strong>Plan Breakdown:</strong> ${Object.keys(k.planBreakdown || {}).length ? Object.entries(k.planBreakdown).map(([pc, cnt]) => `${BS.esc(pc)}: ${cnt}`).join(' • ') : 'No paid orders yet'} | Unused Gift Codes: ${k.unusedGiftCodes}</p>
             <h3>Recent RBAC Audit Logs</h3>
             <div class="table-wrap"><table>
               <thead><tr><th>Time</th><th>Role</th><th>Action</th><th>Target</th></tr></thead>
