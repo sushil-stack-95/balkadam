@@ -3,6 +3,7 @@ import '../data/app_controller.dart';
 import '../models/models.dart';
 import '../widgets/parental_gate.dart';
 import '../widgets/warm_theme.dart';
+import 'art_screen.dart';
 import 'games_screen.dart';
 import 'habits_screen.dart';
 import 'library_screen.dart';
@@ -27,6 +28,7 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (context, _) {
         final pages = [
           GamesScreen(controller: c),
+          ArtScreen(controller: c),
           LibraryScreen(
             controller: c,
             items: c.mythology,
@@ -93,6 +95,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     icon: const Icon(Icons.sports_esports_outlined),
                     selectedIcon: const Icon(Icons.sports_esports),
                     label: c.lang == AppLang.hi ? 'खेल' : 'Games',
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.palette_outlined),
+                    selectedIcon: const Icon(Icons.palette),
+                    label: c.lang == AppLang.hi ? 'कला' : 'Art',
                   ),
                   NavigationDestination(
                     icon: const Icon(Icons.temple_hindu_outlined),
