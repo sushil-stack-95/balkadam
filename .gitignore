@@ -27,3 +27,6 @@ Thumbs.db
 .vscode/
 .idea/
 *.log
+
+# Server-uploaded runtime media (voice-overs saved via Admin Voice Studio)
+uploads/

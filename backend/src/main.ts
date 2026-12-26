@@ -2,19 +2,22 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { APP_CONFIG } from './config';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, { rawBody: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
+  // Allow up to 12 MB JSON bodies so 8 MB base64 voice uploads succeed (preserves rawBody for Razorpay webhooks)
+  app.useBodyParser('json', { limit: '12mb' });
   app.enableCors();
 
   // Serve public website + user portal + RBAC admin panel directly from ../web
   // On AWS behind Nginx, Nginx can serve web/ directly with gzip/cache headers.
+  const express = require('express');
+  const expressApp = app.getHttpAdapter().getInstance();
   const webDir = path.resolve(__dirname, '../../web');
   if (fs.existsSync(webDir)) {
-    const expressApp = app.getHttpAdapter().getInstance();
-    const express = require('express');
     expressApp.use(express.static(webDir));
   }
 

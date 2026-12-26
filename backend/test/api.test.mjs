@@ -8,6 +8,7 @@ const require = createRequire(import.meta.url);
 const { StoreService } = require('../dist/store.service.js');
 const { ApiService } = require('../dist/api.service.js');
 const { OtpService } = require('../dist/otp.service.js');
+const { VoiceService } = require('../dist/voice.service.js');
 const { APP_CONFIG } = require('../dist/config.js');
 const { verifyJwtHs256 } = require('../dist/crypto.util.js');
 
@@ -274,4 +275,45 @@ test('Google Sign-In verifies aud/email_verified and enforces DPDP consent for n
     APP_CONFIG.googleClientId = prevClientId;
     globalThis.fetch = prevFetch;
   }
+});
+
+test('Voice Studio loads 174 slots, saves/streams/deletes audio & enforces RBAC', () => {
+  const { api } = setup();
+  const voice = new VoiceService();
+
+  const initial = voice.listSlotsWithStatus();
+  assert.equal(initial.totalSlots, 174);
+  assert.equal(initial.priorityTotal, 60);
+
+  const slotId = 'myth_bal_ganesha__5_6__hi';
+  const fakeOpusB64 = Buffer.from('OggS_test_audio_payload_1234').toString('base64');
+
+  const saved = voice.saveClip(
+    slotId,
+    { originalName: 'ganesha_story.opus', mimeType: 'audio/ogg', dataBase64: fakeOpusB64 },
+    'admin@balkadam.vibears.in',
+  );
+  assert.equal(saved.saved, true);
+  assert.ok(saved.url.includes('/api/v1/voice/files/'));
+
+  const manifest = voice.getPublicManifest();
+  assert.ok(manifest.clips[slotId]);
+
+  // Path traversal & unknown slot protection
+  assert.throws(() => voice.resolveAudioFilePath('../secret.txt'), /Invalid/);
+  assert.throws(
+    () => voice.saveClip('../../evil', { dataBase64: fakeOpusB64 }, 'x'),
+    /Unknown voice slot/,
+  );
+
+  // RBAC: parent & finance_viewer blocked; super_admin allowed
+  const admin = api.loginWithPassword(APP_CONFIG.adminEmail, APP_CONFIG.adminPassword).user;
+  const parent = api.registerParent({ email: 'vp@example.com', dpdpConsentAccepted: true }).user;
+  assert.throws(() => api.requireVoiceEditor(parent), /Access denied/);
+  assert.doesNotThrow(() => api.requireVoiceEditor(admin));
+
+  // Cleanup test clip
+  const del = voice.deleteClip(slotId);
+  assert.equal(del.deleted, true);
+  assert.equal(voice.getPublicManifest().clips[slotId], undefined);
 });

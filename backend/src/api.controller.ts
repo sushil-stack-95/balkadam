@@ -10,9 +10,12 @@
   Patch,
   Post,
   Req,
+  Res,
 } from '@nestjs/common';
+import fs from 'node:fs';
 import { ApiService } from './api.service';
 import { OtpService } from './otp.service';
+import { VoiceService } from './voice.service';
 import type { AgeZone, BillingChannel, Lang, UserRole } from './types';
 
 interface RawBodyRequest {
@@ -25,6 +28,7 @@ export class ApiController {
   constructor(
     @Inject(ApiService) private readonly api: ApiService,
     @Inject(OtpService) private readonly otp: OtpService,
+    @Inject(VoiceService) private readonly voice: VoiceService,
   ) {}
 
   @Get('health')
@@ -301,5 +305,51 @@ export class ApiController {
   @Get('admin/content/packs')
   adminContentPacks(@Headers('authorization') auth?: string) {
     return this.api.adminGetContentPacks(this.api.authenticateBearer(auth));
+  }
+
+  // -------------------- VOICE STUDIO (ADMIN UPLOAD + PUBLIC STREAM) --------------------
+  @Get('voice/manifest')
+  publicVoiceManifest() {
+    return this.voice.getPublicManifest();
+  }
+
+  @Get('voice/files/:file')
+  streamVoiceFile(@Param('file') file: string, @Res() res: any) {
+    const resolved = this.voice.resolveAudioFilePath(file);
+    res.setHeader('Content-Type', resolved.mimeType);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    fs.createReadStream(resolved.filePath).pipe(res);
+  }
+
+  @Get('admin/voice/slots')
+  adminVoiceSlots(@Headers('authorization') auth?: string) {
+    const actor = this.api.authenticateBearer(auth);
+    this.api.requireVoiceEditor(actor);
+    return this.voice.listSlotsWithStatus();
+  }
+
+  @Post('admin/voice/slots/:slotId/upload')
+  adminUploadVoice(
+    @Headers('authorization') auth: string | undefined,
+    @Param('slotId') slotId: string,
+    @Body() body: { originalName?: string; mimeType?: string; dataBase64: string },
+  ) {
+    const actor = this.api.authenticateBearer(auth);
+    this.api.requireVoiceEditor(actor);
+    const saved = this.voice.saveClip(slotId, body, actor.email ?? actor.id);
+    this.api.recordVoiceAudit(actor, 'upload_voice_clip', slotId, saved.sizeBytes);
+    return saved;
+  }
+
+  @Delete('admin/voice/slots/:slotId')
+  adminDeleteVoice(
+    @Headers('authorization') auth: string | undefined,
+    @Param('slotId') slotId: string,
+  ) {
+    const actor = this.api.authenticateBearer(auth);
+    this.api.requireVoiceEditor(actor);
+    const result = this.voice.deleteClip(slotId);
+    this.api.recordVoiceAudit(actor, 'delete_voice_clip', slotId);
+    return result;
   }
 }

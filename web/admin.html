@@ -47,6 +47,7 @@
         <button class="tab-btn" data-tab="orders">💰 Orders &amp; Revenue</button>
         <button class="tab-btn" data-tab="plans">🏷️ Pricing Plans</button>
         <button class="tab-btn" data-tab="gifts">🎁 Gift Codes</button>
+        <button class="tab-btn" data-tab="voice">🎙️ Voice Studio</button>
         <button class="tab-btn" data-tab="content">📦 Content Packs</button>
       </aside>
 
@@ -60,10 +61,10 @@
   <script src="./app.js"></script>
   <script>
     const ROLE_PERMS = {
-      super_admin:     ['overview', 'users', 'orders', 'plans', 'gifts', 'content'],
+      super_admin:     ['overview', 'users', 'orders', 'plans', 'gifts', 'voice', 'content'],
       finance_viewer:  ['overview', 'users', 'orders', 'plans'],
       support:         ['overview', 'users', 'orders', 'gifts'],
-      content_manager: ['overview', 'content'],
+      content_manager: ['overview', 'voice', 'content'],
       parent:          [],
     };
 
@@ -217,6 +218,8 @@
             renderTab('gifts');
             setTimeout(() => BS.showMsg(adminMsg, `Last generated Gift Code (copy now!): ${res.code}`), 50);
           };
+        } else if (tab === 'voice') {
+          await renderVoiceStudio();
         } else if (tab === 'content') {
           const data = await BS.api('/api/v1/admin/content/packs');
           tabContent.innerHTML = `
@@ -254,6 +257,190 @@
           body: JSON.stringify({ amountPaise: Math.round(priceInr * 100), isActive }),
         });
         BS.showMsg(adminMsg, `Saved pricing plan ${code} (₹${priceInr}).`);
+      } catch (err) {
+        BS.showMsg(adminMsg, err.message, true);
+      }
+    };
+
+    // -------------------- VOICE STUDIO (UPLOAD + BROWSER MIC RECORD) --------------------
+    let voiceCache = null;
+    let voiceFilterGroup = 'priority';
+    let voiceFilterLang = 'all';
+    let voiceFilterStatus = 'all';
+    let voiceSearch = '';
+    let activeRecorder = null;
+    let activeRecSlot = null;
+    let recChunks = [];
+
+    async function renderVoiceStudio() {
+      voiceCache = await BS.api('/api/v1/admin/voice/slots');
+      paintVoiceStudio();
+    }
+
+    function paintVoiceStudio() {
+      if (!voiceCache) return;
+      const pct = voiceCache.totalSlots ? Math.round((voiceCache.uploadedCount / voiceCache.totalSlots) * 100) : 0;
+      const pPct = voiceCache.priorityTotal ? Math.round((voiceCache.priorityUploaded / voiceCache.priorityTotal) * 100) : 0;
+
+      const filtered = voiceCache.slots.filter((s) => {
+        if (voiceFilterGroup === 'priority' && s.group === 'nature_extra') return false;
+        if (voiceFilterGroup !== 'all' && voiceFilterGroup !== 'priority' && s.group !== voiceFilterGroup) return false;
+        if (voiceFilterLang !== 'all' && s.lang !== voiceFilterLang) return false;
+        if (voiceFilterStatus === 'uploaded' && !s.uploaded) return false;
+        if (voiceFilterStatus === 'missing' && s.uploaded) return false;
+        if (voiceSearch) {
+          const q = voiceSearch.toLowerCase();
+          if (!`${s.itemName} ${s.filename} ${s.script}`.toLowerCase().includes(q)) return false;
+        }
+        return true;
+      });
+
+      tabContent.innerHTML = `
+        <h2 style="margin-top:0;">🎙️ Voice Studio — Direct Upload &amp; Mic Record</h2>
+        <p class="muted">Har voice clip ko direct <strong>Upload</strong> karein ya browser <strong>Mic</strong> se record karke save karein (.opus / .mp3 / .wav / .m4a / .ogg / .webm, max 8 MB). Saved clips live at <code>/api/v1/voice/manifest</code>.</p>
+        <div class="grid-2" style="margin:12px 0 16px;">
+          <div class="card" style="padding:14px;background:#fff8ec;">
+            <div class="muted">Priority 1 (Mythology + Free Nature + Bonus)</div>
+            <div class="kpi-val">${voiceCache.priorityUploaded} / ${voiceCache.priorityTotal} (${pPct}%)</div>
+          </div>
+          <div class="card" style="padding:14px;background:#e8f5e9;">
+            <div class="muted">Total All MVP Slots</div>
+            <div class="kpi-val">${voiceCache.uploadedCount} / ${voiceCache.totalSlots} (${pct}%)</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+          <select id="vfGroup" style="padding:8px;border-radius:8px;border:1.5px solid #dfd3c0;">
+            <option value="priority" ${voiceFilterGroup==='priority'?'selected':''}>Priority 1 (60 slots)</option>
+            <option value="mythology" ${voiceFilterGroup==='mythology'?'selected':''}>Mythology (18)</option>
+            <option value="bonus" ${voiceFilterGroup==='bonus'?'selected':''}>Bonus Prompts (6)</option>
+            <option value="nature_free" ${voiceFilterGroup==='nature_free'?'selected':''}>Free Nature (36)</option>
+            <option value="nature_extra" ${voiceFilterGroup==='nature_extra'?'selected':''}>Extra Nature (114)</option>
+            <option value="all" ${voiceFilterGroup==='all'?'selected':''}>All Slots (174)</option>
+          </select>
+          <select id="vfLang" style="padding:8px;border-radius:8px;border:1.5px solid #dfd3c0;">
+            <option value="all" ${voiceFilterLang==='all'?'selected':''}>HI + EN</option>
+            <option value="hi" ${voiceFilterLang==='hi'?'selected':''}>Hindi Only</option>
+            <option value="en" ${voiceFilterLang==='en'?'selected':''}>English Only</option>
+          </select>
+          <select id="vfStatus" style="padding:8px;border-radius:8px;border:1.5px solid #dfd3c0;">
+            <option value="all" ${voiceFilterStatus==='all'?'selected':''}>All Status</option>
+            <option value="missing" ${voiceFilterStatus==='missing'?'selected':''}>Missing Only</option>
+            <option value="uploaded" ${voiceFilterStatus==='uploaded'?'selected':''}>Uploaded Only</option>
+          </select>
+          <input id="vfSearch" type="text" placeholder="Search story, item, filename..." value="${BS.esc(voiceSearch)}" style="flex:1;min-width:160px;padding:8px;border-radius:8px;border:1.5px solid #dfd3c0;" />
+        </div>
+        <div id="voiceList">
+          ${filtered.map((s) => `
+            <div class="card" style="padding:14px;margin-bottom:10px;border-left:4px solid ${s.uploaded ? '#2e7d32' : '#f28c28'};">
+              <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;">
+                <div>
+                  <strong>${BS.esc(s.itemName)}</strong>
+                  <span class="pill ${s.lang==='hi'?'pill-orange':'pill-teal'}" style="margin-left:6px;">${s.lang.toUpperCase()} • ${BS.esc(s.ageTier.replace('_','–'))}</span>
+                  <span class="pill ${s.uploaded?'':'pill-red'}" style="margin-left:4px;">${s.uploaded ? `✓ Saved (${(s.sizeBytes/1024).toFixed(0)} KB)` : 'Missing'}</span>
+                </div>
+                <code style="font-size:12px;color:var(--muted);">${BS.esc(s.filename)}</code>
+              </div>
+              <p style="margin:8px 0;font-size:14px;background:#fffaf0;padding:8px 10px;border-radius:8px;">${BS.esc(s.script)}</p>
+              ${s.uploaded ? `<audio controls preload="none" src="${BS.API_BASE}${s.url}" style="width:100%;height:36px;margin-bottom:8px;"></audio>` : ''}
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+                  📤 Upload File
+                  <input type="file" accept=".opus,.mp3,.wav,.m4a,.ogg,.webm,audio/*" style="display:none;" onchange="uploadVoiceFile('${BS.esc(s.slotId)}', this)" />
+                </label>
+                <button class="btn ${activeRecSlot===s.slotId?'btn-danger':'btn-secondary'} btn-sm" onclick="toggleMicRecord('${BS.esc(s.slotId)}')">
+                  ${activeRecSlot===s.slotId ? '⏹ Stop & Save' : '🎤 Record Mic'}
+                </button>
+                ${s.uploaded ? `<button class="btn btn-outline btn-sm" onclick="deleteVoiceSlot('${BS.esc(s.slotId)}')">🗑 Delete</button>` : ''}
+              </div>
+            </div>
+          `).join('') || '<p class="muted">No slots match this filter.</p>'}
+        </div>`;
+
+      document.getElementById('vfGroup').onchange = (e) => { voiceFilterGroup = e.target.value; paintVoiceStudio(); };
+      document.getElementById('vfLang').onchange = (e) => { voiceFilterLang = e.target.value; paintVoiceStudio(); };
+      document.getElementById('vfStatus').onchange = (e) => { voiceFilterStatus = e.target.value; paintVoiceStudio(); };
+      document.getElementById('vfSearch').oninput = (e) => { voiceSearch = e.target.value; paintVoiceStudio(); };
+    }
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(String(reader.result));
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    window.uploadVoiceFile = async (slotId, inputEl) => {
+      const file = inputEl.files?.[0];
+      if (!file) return;
+      if (file.size > 8 * 1024 * 1024) {
+        return BS.showMsg(adminMsg, 'File exceeds 8 MB limit.', true);
+      }
+      try {
+        BS.showMsg(adminMsg, `Uploading ${file.name}...`);
+        const dataBase64 = await blobToBase64(file);
+        await BS.api(`/api/v1/admin/voice/slots/${encodeURIComponent(slotId)}/upload`, {
+          method: 'POST',
+          body: JSON.stringify({ originalName: file.name, mimeType: file.type, dataBase64 }),
+        });
+        BS.showMsg(adminMsg, `✅ Saved voice clip for ${slotId}!`);
+        await renderVoiceStudio();
+      } catch (err) {
+        BS.showMsg(adminMsg, err.message, true);
+      }
+    };
+
+    window.toggleMicRecord = async (slotId) => {
+      if (activeRecorder && activeRecSlot === slotId) {
+        activeRecorder.stop();
+        return;
+      }
+      if (activeRecorder) {
+        return BS.showMsg(adminMsg, 'Stop the active recording first.', true);
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        recChunks = [];
+        activeRecSlot = slotId;
+        const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm';
+        activeRecorder = new MediaRecorder(stream, { mimeType: mime });
+        activeRecorder.ondataavailable = (ev) => { if (ev.data.size > 0) recChunks.push(ev.data); };
+        activeRecorder.onstop = async () => {
+          stream.getTracks().forEach((t) => t.stop());
+          const blob = new Blob(recChunks, { type: mime });
+          activeRecorder = null;
+          activeRecSlot = null;
+          try {
+            BS.showMsg(adminMsg, 'Saving recorded audio...');
+            const dataBase64 = await blobToBase64(blob);
+            await BS.api(`/api/v1/admin/voice/slots/${encodeURIComponent(slotId)}/upload`, {
+              method: 'POST',
+              body: JSON.stringify({ originalName: `${slotId}.webm`, mimeType: mime, dataBase64 }),
+            });
+            BS.showMsg(adminMsg, `✅ Recorded & saved voice clip for ${slotId}!`);
+            await renderVoiceStudio();
+          } catch (err) {
+            BS.showMsg(adminMsg, err.message, true);
+            paintVoiceStudio();
+          }
+        };
+        activeRecorder.start();
+        BS.showMsg(adminMsg, `🔴 Recording for ${slotId}... Click "Stop & Save" when done.`);
+        paintVoiceStudio();
+      } catch (err) {
+        activeRecorder = null;
+        activeRecSlot = null;
+        BS.showMsg(adminMsg, `Microphone error: ${err.message}`, true);
+      }
+    };
+
+    window.deleteVoiceSlot = async (slotId) => {
+      if (!confirm(`Delete saved voice clip for ${slotId}?`)) return;
+      try {
+        await BS.api(`/api/v1/admin/voice/slots/${encodeURIComponent(slotId)}`, { method: 'DELETE' });
+        BS.showMsg(adminMsg, `Deleted voice clip for ${slotId}.`);
+        await renderVoiceStudio();
       } catch (err) {
         BS.showMsg(adminMsg, err.message, true);
       }

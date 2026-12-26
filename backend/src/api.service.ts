@@ -779,6 +779,14 @@ export class ApiService {
     };
   }
 
+  requireVoiceEditor(actor: UserRecord): void {
+    this.requireRole(actor, ['super_admin', 'content_manager']);
+  }
+
+  recordVoiceAudit(actor: UserRecord, action: string, slotId: string, sizeBytes?: number): void {
+    this.writeAudit(actor, action, 'voice_slot', slotId, sizeBytes ? { sizeBytes } : null);
+  }
+
   /** DPDP Act 2023 + Google Play Account Deletion */
   deleteAccount(user: UserRecord) {
     user.status = 'deleted';
